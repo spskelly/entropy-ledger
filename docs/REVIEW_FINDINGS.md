@@ -283,6 +283,8 @@ Python's sqlite3 module by default opens and commits transactions implicitly acc
 
 ## 4. Proposed specification amendments
 
+**Disposition (2026-12-01):** after the owner's rulings, all rows below are applied in SPECIFICATION.md v0.2-draft except AM-08 (held, D-21) and AM-10 (optional, not ruled on). SPECIFICATION.md section 16 lists where each one landed.
+
 For review. None has been applied to SPECIFICATION.md.
 
 | ID | Section | Change | From |

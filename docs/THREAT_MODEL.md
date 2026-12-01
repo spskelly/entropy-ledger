@@ -1,6 +1,6 @@
 # Entropy Ledger: Threat Model
 
-**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
+**Applies to:** SPECIFICATION.md v0.1-draft (review basis; v0.2-draft applies the accepted amendments) | **Status:** Phase 0 review draft | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
 
 This expands section 2 of the specification into something that can be tested against. Where the specification is silent or inconsistent, this document states the gap and points to the finding in REVIEW_FINDINGS.md rather than choosing silently. Items marked **OPEN** need an owner decision before Phase 1.
 
@@ -42,7 +42,7 @@ AS4 and AS5 are unusual: in most applications losing the last committed transact
 - Observation of whether an injected packet was accepted, to the extent endpoint behavior reveals it.
 - Unlimited attempts, limited only by what the receiver's durable counters enforce.
 
-### 3.2 Timing: OPEN
+### 3.2 Timing: decided 2026-12-01 (D-13), as proposed below; now in spec v0.2 section 2
 
 The specification says the adversary may "observe timing" and in the same paragraph places "side channels" outside the model. These cannot both be taken at face value, because the forgery bound assumes the adversary learns only accept or reject (SECURITY_ARGUMENT Claim 5), and a Python implementation gives no control over secret-dependent timing.
 
@@ -100,7 +100,7 @@ Explicit non-goals, restated because each is something a user might assume: deli
 | Operator to endpoint | Backups, copies, snapshots, CLI arguments | Rollback and cloning (F-04) | 7.3 |
 | Client to relay | None trusted | Queue flooding, queue draining by third parties (F-17) | 8 |
 
-## 6. Crash model: OPEN
+## 6. Crash model: decided 2026-12-01 (D-14), as proposed below; now in spec v0.2 section 7.3
 
 The specification supports "process kill, restart, partial transactions, interrupted writes under the documented database/filesystem durability model". It does not say whether sudden power loss or OS crash is supported.
 

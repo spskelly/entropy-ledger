@@ -1,6 +1,6 @@
 # Entropy Ledger: Implementation Plan
 
-**Applies to:** SPECIFICATION.md v0.1-draft plus the amendments proposed in REVIEW_FINDINGS.md | **Status:** proposal, nothing started | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
+**Applies to:** SPECIFICATION.md v0.2-draft | **Status:** proposal, nothing started | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
 
 This plan covers how the phases in spec section 13 would be carried out. No phase after 0 has begun and no application code exists. Each phase has an entry condition; a phase does not start until the owner confirms its entry condition is met.
 
