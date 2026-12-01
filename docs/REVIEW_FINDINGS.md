@@ -1,6 +1,6 @@
 # Entropy Ledger: Phase 0 Review Findings
 
-**Reviewed:** SPECIFICATION.md v0.1-draft (commit de5a170) | **Review date:** 2026-12-01 | **Status:** for owner review
+**Reviewed:** SPECIFICATION.md v0.1-draft (commit de5a170) | **Review date:** 2026-12-01 | **Status:** for owner review | **Revised:** 2026-12-01 after SECOND_REVIEW.md (section 8 lists what changed)
 
 ## 1. How to read this
 
@@ -29,7 +29,7 @@ The specification was reviewed from three positions: a cryptographer trying to b
 | F-01 | High | ASSUME | RESEARCH profile entropy conditioning is unspecified, and standard conditioners are computational |
 | F-02 | High | ASSUME, IMPL | Timing is granted to the adversary but the forgery bound assumes one-bit feedback |
 | F-03 | High | IMPL | Durability is a security property here, and the test matrix cannot detect its absence |
-| F-04 | High | ASSUME | Rollback and cloning are the likeliest real failure; receiver-side consequences are not stated |
+| F-04 | High | ASSUME | Rollback and cloning need no attacker; receiver-side consequences are not stated |
 | F-05 | Medium | IMPL | R = 8 lets a cheap injector silently and permanently destroy slots; the value has no stated basis |
 | F-06 | Medium | IMPL | Sender slot ownership, recovery races and uncertain commits are underspecified |
 | F-07 | Medium | IMPL | epoch_id generation and uniqueness scope are underspecified |
@@ -44,7 +44,7 @@ The specification was reviewed from three positions: a cryptographer trying to b
 | F-16 | Low | IMPL | The inbox consumption contract is undefined |
 | F-17 | Low | IMPL | Relay and receiver resource exhaustion |
 | F-18 | Low | IMPL | Wire format: redundant version indicators, thin test vectors |
-| F-19 | Low | IMPL | Bounded retry contradicts the liveness property; receiver lock-on-recovery rule is implicit |
+| F-19 | Low | IMPL | The liveness premise is not tied to the retry policy; receiver lock-on-recovery rule is implicit |
 | F-20 | Low | IMPROVE | Sender state can be one monotonic cursor; rationale for the BURNED state should be recorded |
 | F-21 | Low | IMPL | Python sqlite3 transaction handling can silently defeat BEGIN IMMEDIATE |
 | F-22 | Info | n/a | Core construction and the consensus-independence claim: confirmed, with stated conditions |
@@ -57,7 +57,7 @@ No finding shows the core construction (one-time pad plus masked Toeplitz tag, w
 
 **Spec:** section 2 profile table ("independently sampled, conditioned and assessed physical entropy"), section 2 last paragraph, section 6.
 
-The whole purpose of the project is to avoid computational assumptions. The specification forbids a "computational expander" from substituting for fresh randomness, but it does not say how raw physical samples become vault bytes. Raw output of physical sources is biased and correlated, so some conditioning is unavoidable. The conditioning components in common use (hash functions, block-cipher constructions, HMAC) produce output whose uniformity is a computational or heuristic claim. If one of them is used, the RESEARCH profile quietly reintroduces exactly the kind of assumption the project exists to avoid, even though no "expansion" took place.
+The whole purpose of the project is to avoid computational assumptions. The specification forbids a "computational expander" from substituting for fresh randomness, but it does not say how raw physical samples become vault bytes. Raw output of physical sources is biased and correlated, so some conditioning is unavoidable. The conditioning components in common use (cryptographic hash functions, block-cipher constructions, HMAC) produce output whose uniformity is a computational or heuristic claim. If one of them is used, the RESEARCH profile quietly reintroduces exactly the kind of assumption the project exists to avoid, even though no "expansion" took place.
 
 An information-theoretic alternative exists (seeded randomness extraction, where a universal hash with an independent uniform seed is applied to a source with a known amount of min-entropy), but it has three costs the spec does not mention:
 
@@ -67,15 +67,15 @@ An information-theoretic alternative exists (seeded randomness extraction, where
 
 The statement in section 2 that a statistical distance delta worsens any bound by at most delta is correct (SECURITY_ARGUMENT Claim 7). The gap is that nothing in the spec produces a delta.
 
-**Effect:** the "conditional information-theoretic argument" allowed for RESEARCH has no defined content. Phases 1 to 4 are unaffected because they run in TEST.
+**Effect:** the "conditional information-theoretic argument" allowed for RESEARCH has no demonstrated physical realization. The conditional mathematics is meaningful on its own (it says what follows if the keys are ideal), but nothing yet connects a physical source to that premise. Phases 1 to 4 are unaffected because they run in TEST.
 
-**Proposal (AM-01):** state that RESEARCH cannot be entered until a provisioning document specifies the source, its min-entropy model with justification, an information-theoretic extractor with its error, and the resulting delta for the whole vault. State explicitly that passing statistical test suites is a rejection filter and contributes nothing to delta. Forbid hash-, cipher- and DRBG-based conditioning in RESEARCH by name.
+**Proposal (AM-01):** state that RESEARCH cannot be entered until a provisioning document specifies the source, its min-entropy model with justification, an information-theoretic extractor with its error, and the resulting delta for the whole vault. State explicitly that passing statistical test suites is a rejection filter and contributes nothing to delta. Forbid justifying uniformity in RESEARCH by computational indistinguishability, by a random-oracle heuristic, or by a conditioner's label alone, and require the actual extractor theorem, source model, side-information model, seed assumptions and full-vault error accounting. Hashing as such is not forbidden: a seeded universal hash is exactly the information-theoretic extractor described above.
 
 ### F-02 (High, ASSUME and IMPL): timing is granted to the adversary but the bound assumes one-bit feedback
 
 **Spec:** section 2 ("observe timing ... and any exposed verification outcomes" versus "side channels ... outside the baseline model"), section 5.2 ("constant-time comparison API where available"), section 5.3.
 
-The multi-attempt forgery bound (SECURITY_ARGUMENT Claim 5) is valid only if each attempt returns one bit. Section 2 gives the adversary timing. A direct Python bit-matrix multiplication takes time that depends on the secret seed, and a non-constant-time tag comparison reveals how many leading bytes matched. With eight attempts per slot a matching-prefix leak does not hand over a forgery, but the bound Q / 2^128 would no longer be the right number and no replacement is offered.
+The multi-attempt forgery bound (SECURITY_ARGUMENT Claim 5) is valid only if each attempt returns one bit. Section 2 gives the adversary timing. A direct Python bit-matrix multiplication can take time that depends on the secret seed (no implementation exists yet, so this is a risk and not an observation), and a non-constant-time tag comparison would reveal how many leading bytes matched. With eight attempts per slot a matching-prefix leak does not hand over a forgery, but the bound Q / 2^128 would no longer be the right number and no replacement is offered.
 
 There is also a wording weakness: "where available" allows an implementation to fall back to an ordinary comparison. In Python a constant-time comparison is always available in the standard library.
 
@@ -85,27 +85,33 @@ There is also a wording weakness: "where available" allows an implementation to 
 
 **Spec:** sections 7, 7.3, 11 (R01 to R07), 12.
 
-In this design a lost commit is a security failure, not a data-loss event. If the sender's "sealed" commit is acknowledged, the packet is transmitted, and the commit is then lost, the slot looks free after restart and will be used for a second message: the pad is used twice.
+In this design a lost commit is a security failure, not a data-loss event. If a burn commit is acknowledged, the slot is used and its packet transmitted, and the burn is then lost (alone, or together with the later seal commit), the slot looks free after restart and will be used for a second message: the pad is used twice. Losing only the seal commit while the burn survives does not cause reuse; the slot is abandoned and its message can no longer be retransmitted. Tests must therefore aim at loss of the burn.
 
 Every recovery test in the matrix kills a process or injects an I/O error. A killed process loses nothing that it wrote, because the operating system still holds the data and writes it out. So these tests pass identically whether the database is configured for full synchronous commits or for none. The matrix therefore gives no evidence for the one configuration setting that the safety argument depends on, and the spec does not say whether power loss is a supported crash at all. "Verified local filesystem behavior" is required but no way of verifying it is given.
 
 The configuration itself is also underspecified. The spec names `synchronous=FULL` but no journal mode, and SQLite's own documentation says that setting is durable in WAL mode but possibly not in rollback-journal mode (section 5.3).
 
-**Proposal (AM-03):** adopt the two crash tiers in THREAT_MODEL section 6. Add to the matrix: (a) a whole-machine hard-stop test (a VM killed from the hypervisor, with the VM's virtual disk configured so that guest flushes reach host stable storage) at each persistence boundary; (b) a negative control that runs the same test with synchronous commits disabled and is expected to show a lost commit, which is what proves the test can see the failure; (c) a startup check that refuses to run unless the database reports the required journal and synchronous settings. Record what was and was not established: a VM test is evidence about the software stack, not about a physical disk's write cache.
+**Proposal (AM-03):** adopt the two crash tiers in THREAT_MODEL section 6. Add to the matrix:
 
-### F-04 (High, ASSUME): rollback and cloning are the likeliest real failure; receiver consequences are not stated
+- (a) A deterministic fault-injecting storage layer underneath SQLite that can discard or reorder writes that were never synced. This is the method SQLite documents for its own crash testing. Under this layer a negative control with synchronous commits disabled must show a lost burn commit, which is what proves the test can see the failure.
+- (b) Whole-machine hard-stop tests (a VM killed from the hypervisor) at each persistence boundary, kept as partial integration evidence for one named software stack. A hard stop of the guest does not necessarily destroy data the host has already accepted, so under (b) a negative control that happens to survive is inconclusive. It is not evidence that the unsafe setting is safe.
+- (c) A startup check that refuses to run unless the database reports the required journal mode and synchronous setting.
+
+For every fault test, record exactly which volatile layers the fault destroys. None of this is evidence about a physical disk's write cache.
+
+### F-04 (High, ASSUME): rollback and cloning need no attacker; receiver consequences are not stated
 
 **Spec:** sections 6, 7.3, 11 (R08).
 
 The spec is honest that software cannot detect whole-state rollback. Two things are missing.
 
-First, the consequences for the receiver are never stated. The negative control R08 and the model's rollback action are framed around the sender (violating S1). A rolled-back receiver has its attempt counters reset, which gives the adversary fresh attempts and removes the numeric forgery bound, and it will accept a replayed genuine packet again, producing a second inbox row for the same packet across the rollback. These are different failures from pad reuse and need their own statement and negative control.
+First, the consequences for the receiver are never stated. The negative control R08 and the model's rollback action are framed around the sender (violating S1). A rolled-back receiver has its attempt counters reset, which gives the adversary fresh attempts and removes the numeric forgery bound, and it will accept a replayed genuine packet again. The restored inbox still holds at most one row for that packet, so the failure is a repeated acceptance over the endpoint's lifetime, and it is visible only to a record that the rollback does not rewind. These are different failures from pad reuse and need their own statement and negative control.
 
 Second, the consequence of sender reuse is understated. Besides revealing the XOR of two plaintext frames, two genuine tags under one key reveal 128 linear equations on the Toeplitz seed.
 
-The practical concern is that rollback does not need an attacker. A backup restore, a VM snapshot revert, a copied directory or a file-sync conflict each silently produce it, and the only defence in the spec is an instruction to the operator.
+The practical concern is that rollback does not need an attacker. A backup restore, a VM snapshot revert, a copied directory or a file-sync conflict each silently produce it, and the only defence in the spec is an instruction to the operator. That rollback is the likeliest route to failure is this reviewer's judgment, not a measurement.
 
-**Proposal (AM-04):** state receiver rollback consequences in section 7.3 and add a receiver-rollback negative control to sections 9 and 11. Add cheap, explicitly non-guaranteeing tripwires: bind the ledger to a random installation identifier stored outside the database directory and refuse to start on mismatch; hold an exclusive lock for the life of the process; refuse to open a ledger on a network filesystem where that can be determined. Document each as catching accidents only.
+**Proposal (AM-04):** state receiver rollback consequences in section 7.3 and add a receiver-rollback negative control to sections 9 and 11, built on ghost histories that the rollback action does not rewind (see F-10). Add cheap, explicitly non-guaranteeing tripwires: bind the ledger to a random installation identifier stored outside the database directory and refuse to start on mismatch; hold an exclusive lock for the life of the process; refuse to open a ledger on a network filesystem where that can be determined. Document each as catching accidents only, and state exactly which accidents. The installation identifier catches a ledger copied to a different installation. It does not catch a copy made elsewhere on the same installation, and two such copies can each take their own process lock. Catching that case would need a registry of authorized ledger locations, which is a separate design choice and must not turn into an implied HARDENED claim.
 
 **Proposal (AM-10, optional):** the receiver can keep the ciphertext it accepted for each slot (it is public) and raise a local alarm if different bytes later arrive for an accepted slot. It must not verify the new tag, since that would be an uncounted attempt, so the alarm cannot distinguish sender reuse from adversarial noise. Value is limited; listed for the owner to accept or decline.
 
@@ -123,7 +129,9 @@ The value 8 has no stated derivation. The forgery bound is linear in R and has a
 | 256 | 5.1 * 10^8 | 2^-99.1 | 274 kB |
 | 65,536 | 1.3 * 10^11 | 2^-91.1 | 70 MB |
 
-**Proposal (AM-05):** treat R as an explicit tunable with this table recorded as its basis and have the owner choose (decision D-05). Require the receiver to surface lock events and failed-attempt counts to the local user. Note that the legitimate packet also consumes an attempt, so R = 1 would make every interrupted receive fatal for that slot.
+The table counts attacker bytes only. A larger R also permits proportionally more durable reservations and MAC evaluations per targeted slot (the reference MAC touches 8448 * 128 = 1,081,344 matrix entries per attempt), and receiver throughput is unmeasured. The per-packet cost to the receiver is the same at any R; what R changes is how much work an injector can force before the slot is lost for good. Neither 8 nor any larger value has a measured basis.
+
+**Proposal (AM-05):** treat R as an explicit tunable. Keep 8 as a provisional baseline and compare 8 against 256 in Phase 4 on receiver work, reservation latency, lockouts and useful delivery (decision D-05). A malicious relay can suppress delivery at any R, so a larger R helps only against adversaries limited to injection. Require the receiver to surface lock events and failed-attempt counts to the local user. Note that the legitimate packet also consumes an attempt, so R = 1 would make every interrupted receive fatal for that slot.
 
 ### F-06 (Medium, IMPL): sender slot ownership, recovery races and uncertain commits
 
@@ -139,17 +147,17 @@ The value 8 has no stated derivation. The forgery bound is linear in R and has a
 
 **Spec:** section 4 ("unique public provisioning identifier within pair").
 
-The header contains no pair or endpoint identifier, so a receiver that holds vaults for several peers must find the vault from epoch_id alone. Uniqueness "within pair" is then not enough. The spec also does not say how the identifier is produced. Taking it from the physical entropy stream would waste secret material and correlate a public value with the vault; a counter would be unique only per provisioner.
+The project is two endpoints only, so uniqueness "within pair" is not a defect in the current scope. It would become one as soon as an endpoint held vaults for more than one peer, because the header contains no pair identifier and lookup is by epoch_id alone. Within the current scope the practical reason for a firmer rule is the no-reimport requirement, which can only be enforced if retired epochs are remembered. The spec also does not say how the identifier is produced. Taking it from the physical entropy stream would waste secret material and correlate a public value with the vault; a counter would be unique only per provisioner.
 
-**Proposal (AM-07):** epoch_id is 16 bytes from the operating system's random generator at provisioning time, is never taken from vault entropy, and MUST be unique across every epoch an endpoint has ever imported; import is refused on collision. State that it is a public label with no security role beyond lookup, and that binding it into the authenticated header is what prevents cross-epoch confusion.
+**Proposal (AM-07):** epoch_id is 16 bytes from the operating system's random generator at provisioning time, is never taken from vault entropy, and MUST be unique across every epoch an endpoint has ever imported, including retired ones, whose identifiers are kept as tombstones; import is refused on collision. State that it is a public label with no security role beyond lookup, and that binding it into the authenticated header is what prevents cross-epoch confusion.
 
 ### F-08 (Medium, MATH): active secrecy is statistical, not perfect
 
 **Spec:** sections 1, 5.3.
 
-Section 5.3 says the packet content offers perfect secrecy, then several sentences later concedes that confidentiality after a successful forgery is unanalysed. The precise statement is available and should replace both: against a passive adversary secrecy is perfect; against an active adversary it holds up to statistical error Q / 2^128 + 2 delta, because a forgery that is accepted turns the receiver into a source of information about the pad (SECURITY_ARGUMENT Claim 8). This is a property of the construction and cannot be improved without a different one.
+Section 5.3 says the packet content offers perfect secrecy, then several sentences later concedes that confidentiality after a successful forgery is unanalysed. The precise statement is available and should replace both: against a passive adversary secrecy is perfect; against an active adversary it holds up to statistical error Q / 2^128 + 2 delta, because a forged packet that passes the tag check, whether or not it then parses, turns the receiver into a source of information about the pad (SECURITY_ARGUMENT Claim 8). This is a property of the construction and cannot be improved without a different one.
 
-**Proposal (AM-08):** replace the section 5.3 wording with the two-part statement and reference Claim 8.
+**Proposal (AM-08), held:** replace the section 5.3 wording with the two-part statement and reference Claim 8. The first version of Claim 8 asserted the active bound without a proof that justified it. The proof has since been written out but has not been reviewed. Until it is, the spec should keep its narrower passive-secrecy statement together with the authentication bound (decision D-21).
 
 ### F-09 (Medium, IMPL): sender and receiver validation can diverge
 
@@ -158,10 +166,9 @@ Section 5.3 says the packet content offers perfect secrecy, then several sentenc
 A frame that authenticates but fails parsing is terminal (REJECTED_AUTHENTICATED_FORMAT). For an honest sender this can only happen if the sender's validator and the receiver's parser disagree, and then the message is lost permanently and silently with the pad spent. The frame rules leave room to disagree:
 
 - "Valid UTF-8" is not defined. Validators differ on surrogate code points, overlong encodings, noncharacters, a leading byte-order mark and embedded NUL.
-- Whether L = 0 is a legal text message is not stated.
 - Type 2 "opaque data" has no stated consumer.
 
-**Proposal (AM-09):** define text validity as well-formed UTF-8 per RFC 3629 (no surrogates, no overlongs, maximum U+10FFFF), with NUL and all other scalar values permitted, no normalization, and L = 0 permitted. Require that sender validation and receiver parsing are the same function. Add boundary vectors (L = 0, 1, 1021; a multi-byte character ending at byte 1021; each invalid class). Either define type 2's delivery or remove it from v1.
+**Proposal (AM-09):** define text validity as well-formed UTF-8 per RFC 3629 (no surrogates, no overlongs, maximum U+10FFFF), with NUL and all other scalar values permitted and no normalization. (An empty payload is already legal: the spec gives L the range 0..1021.) Require that sender validation and receiver parsing are the same function. Add boundary vectors (L = 0, 1, 1021; a multi-byte character ending at byte 1021; each invalid class). Either define type 2's delivery or remove it from v1.
 
 ### F-10 (Medium, IMPL): the formal model omits the transitions most likely to hide bugs
 
@@ -171,13 +178,13 @@ The planned model treats commit as atomic and crashes as clearing volatile state
 
 - A commit whose outcome is unknown to the caller (committed and reported as failed).
 - A crash of one sender operation while another is live, and recovery running concurrently with a live operation (only relevant if AM-06 is not adopted; if it is, the model should show the lock is what makes this unreachable).
-- Receiver rollback as a negative control, expected to violate S4 (duplicate inbox) and S5 (attempt bound).
+- Receiver rollback as a negative control. The current-state invariants S4 and S5 can still pass after a rollback, because the inbox and the counters are rolled back together. The control therefore needs ghost histories of acceptance events and of MAC checks that the rollback action does not rewind, with properties stated over them: at most one lifetime acceptance per packet, at most R lifetime checks per slot. These histories are verification instruments, not a proposed anti-rollback mechanism.
 - Epoch import and retirement, including retirement at the receiver while the sender is still live.
 - The receiver's final-attempt-interrupted rule (section 7.2 step 5).
 
 The model also has no stated link to the code. Without one, a passing model and a passing test suite can describe two different protocols.
 
-**Proposal (AM-12):** add the transitions above. In Phase 3, have the implementation emit a trace of public state transitions and check sampled traces against the TLA+ next-state relation, so the model constrains the code rather than sitting beside it.
+**Proposal (AM-12):** add the transitions above. In Phase 3, have the implementation emit a trace of public state transitions and check sampled traces against the TLA+ next-state relation, so the model constrains the code rather than sitting beside it. Checking sampled traces is evidence that the code follows the model; it is not a refinement proof.
 
 ### F-11 (Medium, ASSUME): literature anchors do not cover the construction
 
@@ -201,11 +208,11 @@ This is listed as an improvement and not adopted, for three reasons: the multi-a
 
 **Spec:** section 6.
 
-The provisioner holds every secret for the epoch. Section 6 specifies the package contents but not the machine (networked or not, what else runs on it), the media, how residue on the provisioner and on temporary media is handled, or how the two copies are confirmed identical. A single flipped bit in one copy makes that slot fail authentication forever, which is indistinguishable from an attack.
+The provisioner holds every secret for the epoch. Section 6 specifies the package contents but not the machine (networked or not, what else runs on it), the media, how residue on the provisioner and on temporary media is handled, or how the two copies are confirmed identical. A flipped bit in one copy's seed or mask makes that slot fail authentication forever, which is indistinguishable from an attack. A flipped bit in one copy's pad is worse, and an earlier version of this finding got it wrong: the tag covers the header and ciphertext, not the pad, so the packet still authenticates and the receiver silently accepts different plaintext. A one-byte payload `A` (0x41) arrives as `@` (0x40) if the low bit of that pad byte differs, with type, length and padding all still valid. Copying mistakes therefore do not necessarily fail closed.
 
 The spec is right that a published hash of vault contents is unacceptable. A checksum that stays inside each secret package is a different matter: it reveals nothing to anyone who does not already hold the package.
 
-**Proposal (AM-13):** allow and recommend per-chunk checksums stored inside each secret package and verified at import, never exported or logged. Require a written provisioning procedure (Phase 5 deliverable) before RESEARCH. For a multi-gigabyte vault, require the provisioning job to checkpoint per chunk and to treat an interrupted run as a discarded epoch, never a resumed one, unless resumption is shown not to duplicate or reorder entropy.
+**Proposal (AM-13):** require private integrity verification of both complete packages against the same original manifest, covering P, S and B and their layout, with the check values kept inside the secret packages and never exported or logged. State that these detect accidental corruption only; they are not authentication and do not detect malicious replacement. Decide whether corruption after import is excluded from the model or detected on read. Add a pad-only corruption test, because a test that corrupts only the tag key misses this case. Define activation across the two stores: the immutable package is persisted and validated before its epoch is activated in the ledger, a partial import stays inactive, and recovery re-validates the binding between ledger and package, since a SQLite transaction cannot atomically install a separate vault file. Require a written provisioning procedure (Phase 5 deliverable) before RESEARCH. For a multi-gigabyte vault, require the provisioning job to checkpoint per chunk and to treat an interrupted run as a discarded epoch, never a resumed one, unless resumption is shown not to duplicate or reorder entropy.
 
 ### F-14 (Low, MATH): no lifetime budget for the cumulative bound
 
@@ -229,7 +236,7 @@ Acknowledged in the spec. Recorded here because it is the largest practical diff
 
 The spec is careful that inbox insertion is at most once and that external effects are not. It does not define how an application reads the inbox: whether rows are marked read, what order they are presented in, and how gaps appear. Slot order within a direction is the sender's allocation order, but a gap may be a lost packet, a packet still in transit, an abandoned slot or a locked slot, and the receiver cannot tell which. Ordering between the two directions is not defined at all, since local timestamps are diagnostic only.
 
-**Proposal (AM-17):** define the read interface as idempotent reads keyed by packet identifier, with a separate advisory "seen" marker; define presentation order within a direction as slot order; state that gaps are never closed and that cross-direction order is not provided.
+**Proposal (AM-17):** define the read interface as idempotent reads keyed by packet identifier, with a separate advisory "seen" marker; define presentation order within a direction as slot order; state that the receiver never synthesizes a gap's content, never declares a gap permanent and never waits on one (a delayed valid packet may still fill it later), and that cross-direction order is not provided.
 
 ### F-17 (Low, IMPL): relay and receiver resource exhaustion
 
@@ -243,7 +250,7 @@ Each injected packet that passes the header checks costs the receiver one synchr
 
 **Spec:** sections 4, 5.4.
 
-- The magic "EL01" and the version byte both carry a version. State which is authoritative, or make the magic version-free.
+- The magic "EL01" and the version byte both look like version indicators. Both are fixed values and a mismatch in either is rejected, which is sufficient. Say so explicitly, so that neither check is ever relaxed in favor of the other.
 - The hand example in 5.4 is correct and does distinguish the two possible Toeplitz orientations, but only in its second row, and it exercises neither byte boundaries nor tag byte order. Full-size vectors from a second implementation are already required; add a mid-size vector (for example n = 24, t = 16) that crosses byte boundaries and can still be checked by hand.
 - The Toeplitz seed field and the packet are both 1072 bytes. Harmless, but name the constants distinctly in code.
 - State that the relay transport must carry exactly 1072 bytes with no transformation and that length is checked before anything else.
@@ -252,16 +259,16 @@ Each injected packet that passes the header checks costs the receiver one synchr
 
 ### F-19 (Low, IMPL): retry and recovery wording
 
-- Section 8 specifies a "bounded retry policy"; section 9 asserts conditional liveness. With bounded retries a valid packet is not eventually delivered even on a fair network. Either retries are unbounded while the epoch is live, or the liveness property is conditioned on a user-triggered resend.
-- Section 7.2 step 5 says to lock on recovery if the final attempt was interrupted. The durable state cannot distinguish "interrupted" from "failed and crashed before the lock was written". Both must lock, so the rule is simply: a slot whose attempt count equals R and which is not ACCEPTED or REJECTED_AUTHENTICATED_FORMAT is locked. Say that.
+- Section 8 specifies a "bounded retry policy"; section 9 asserts liveness conditional on eventual delivery of a valid packet. These do not contradict each other: bounded retries limit whether the premise comes true, not whether the implication holds. What is missing is a precise statement of the premise (fair receipt and processing, enough remaining attempts) and a note that once automatic retries stop, only a user-triggered resend can satisfy it. Unbounded retries are not required.
+- Section 7.2 step 5 says to lock on recovery if the final attempt was interrupted. The durable state cannot distinguish "interrupted" from "failed and crashed before the lock was written". Both must lock, so the rule is: at recovery, with no live operation owning the slot, a slot whose attempt count equals R and which is not ACCEPTED or REJECTED_AUTHENTICATED_FORMAT is locked. The restriction to recovery matters. During normal operation, OPEN with count R is the legitimate state of the final permitted check while it runs, and locking it then would throw that check away.
 
 ### F-20 (Low, IMPROVE): sender state can be one cursor
 
 Allocation is "next unused slot", so FREE and BURNED are fully described by one monotonic integer per direction. A per-slot table of 10^6 rows adds nothing for those two states. A single counter is also what a later hardware monotonic counter would protect.
 
-The two-transaction sender (burn, then seal) wastes a slot on a crash between them, and under the stated model a single transaction would be equally safe. The burn-first design is still worth keeping, for a reason the spec should record: with burn-first, the no-reuse property depends only on "the burn commits before the secret is read", and not on every later step being ordered correctly. A bug that emits bytes before the outbox commit would be a durability bug but not a pad-reuse bug.
+The two-transaction sender (burn, then seal) wastes a slot on a crash between them. A single transaction covering allocation, construction and outbox insert would waste nothing, but it is weaker: a crash after construction and before commit rolls the slot back to free, and the next allocation constructs a second packet under the same secrets. No ciphertext need have reached the network, but S1 counts seals that were never transmitted, so S1 is violated. (An earlier version of this finding called the two designs equally safe; that is true only of the weaker property that no two ciphertexts are exposed.) Burn-first should be kept, and the spec should record why: with burn-first, the no-reuse property depends only on "the burn commits before the secret is read", and not on every later step being ordered correctly. A bug that emits bytes before the outbox commit would be a durability bug but not a pad-reuse bug.
 
-**Proposal:** adopt the cursor; record the rationale (decision D-12).
+**Proposal:** the cursor is optional; record the burn-first rationale (decision D-12).
 
 ### F-21 (Low, IMPL): Python sqlite3 transaction handling
 
@@ -280,24 +287,24 @@ For review. None has been applied to SPECIFICATION.md.
 
 | ID | Section | Change | From |
 |---|---|---|---|
-| AM-01 | 2, 6 | RESEARCH requires a specified source model, an information-theoretic extractor and a stated vault-wide delta; computational conditioners forbidden by name; test suites are rejection filters only | F-01 |
+| AM-01 | 2, 6 | RESEARCH requires a specified source model, an information-theoretic extractor and a stated vault-wide delta; uniformity may not rest on computational indistinguishability, a heuristic or a conditioner label (seeded universal hashing stays allowed); test suites are rejection filters only | F-01 |
 | AM-02 | 2, 5.2 | Split timing into network schedule (in scope) and verification timing (unmitigated limitation); constant-time comparison is MUST; receiver sends no response | F-02 |
-| AM-03 | 7, 7.3, 11 | Two crash tiers; name the journal mode and synchronous setting as a pair (see 5.3); VM hard-stop tests; synchronous-off negative control; startup configuration check | F-03 |
-| AM-04 | 7.3, 9, 11 | State receiver rollback consequences; receiver-rollback negative control; installation binding, exclusive lock, network filesystem refusal as accident tripwires | F-04 |
-| AM-05 | 5.3, 7.2 | R is a recorded tunable with its trade-off table; lock events surfaced to the local user | F-05 |
+| AM-03 | 7, 7.3, 11 | Two crash tiers; name the journal mode and synchronous setting as a pair (see 5.3); fault-injecting storage tests aimed at loss of the burn commit; VM hard-stop tests as partial evidence; synchronous-off negative controls; startup configuration check | F-03 |
+| AM-04 | 7.3, 9, 11 | State receiver rollback consequences; receiver-rollback negative control over rollback-proof ghost histories; installation binding (catches cross-installation copies only), exclusive lock, network filesystem refusal as accident tripwires | F-04 |
+| AM-05 | 5.3, 7.2 | R is a recorded tunable, provisionally 8, to be measured against 256; lock events surfaced to the local user | F-05 |
 | AM-06 | 7.1 | Single live process per ledger by exclusive lock; seal precondition with per-start owner token; defined uncertain-commit outcome | F-06 |
 | AM-07 | 4, 6 | epoch_id from OS randomness, never vault entropy, unique across all epochs an endpoint has imported | F-07 |
-| AM-08 | 5.3 | Replace "perfect secrecy" with the passive and active statements | F-08 |
-| AM-09 | 4 | Define UTF-8 validity, L = 0, shared validator, boundary vectors; define or remove type 2 | F-09 |
+| AM-08 | 5.3 | Held pending review of Claim 8: replace "perfect secrecy" with the passive and active statements | F-08 |
+| AM-09 | 4 | Define UTF-8 validity, shared validator, boundary vectors; define or remove type 2 | F-09 |
 | AM-10 | 7.2 | Optional: alarm on differing bytes for an accepted slot, with no verification | F-04 |
 | AM-11 | 15 | Replace the literature list | F-11 |
-| AM-12 | 9 | Add uncertain commit, receiver rollback, epoch lifecycle and final-attempt transitions; trace checking against the model in Phase 3 | F-10 |
-| AM-13 | 6 | In-package checksums; written provisioning procedure; checkpointed, non-resumable-by-default provisioning | F-13 |
+| AM-12 | 9 | Add uncertain commit, receiver rollback with ghost histories of acceptances and MAC checks, epoch lifecycle and final-attempt transitions; trace checking against the model in Phase 3 | F-10 |
+| AM-13 | 6 | Private integrity check of both packages over P, S and B; activation order across vault and ledger; written provisioning procedure; checkpointed, non-resumable-by-default provisioning | F-13 |
 | AM-14 | 5.3 | Lifetime attempt budget and resulting bound | F-14 |
-| AM-15 | 4, 5.4 | Single authoritative version indicator; mid-size hand-checkable vector; exact-length transport rule | F-18 |
-| AM-16 | 7.2, 8, 9 | Reconcile retry policy with liveness; state the lock rule in terms of durable state | F-19 |
+| AM-15 | 4, 5.4 | Magic and version both checked as fixed values; mid-size hand-checkable vector; exact-length transport rule | F-18 |
+| AM-16 | 7.2, 8, 9 | State the liveness premise precisely; state the recovery-only lock rule in terms of durable state | F-19 |
 | AM-17 | 7.2, 8 | Define the inbox read contract and ordering | F-16 |
-| AM-18 | 7, 7.1 | Sender allocation as a monotonic cursor; record the burn-first rationale | F-20 |
+| AM-18 | 7, 7.1 | Optional monotonic cursor; record the burn-first rationale, including why a single transaction violates S1 | F-20 |
 
 ## 5. Literature verification
 
@@ -357,13 +364,14 @@ These need the owner. Full entries are in DECISION_LOG.md.
 
 | ID | Question | Reviewer recommendation |
 |---|---|---|
-| D-05 | Value of R | Raise from 8; 256 is a reasonable middle |
-| D-07 | Lifetime attempt budget | Set one; 2^48 gives 2^-80 |
+| D-05 | Value of R | Keep 8 as provisional; measure 8 against 256 in Phase 4. (Revised: first recommendation was to raise it to 256.) |
+| D-07 | Lifetime attempt budget | Define the accounting domain first; a 2^48 ceiling would give 2^-80 |
+| D-21 | Adopt the active-secrecy statement (AM-08)? | Not until the Claim 8 proof is reviewed |
 | D-13 | Is receiver verification timing in or out of scope? | Out of scope for TEST and RESEARCH, stated as a limitation |
 | D-14 | Is power loss a supported crash? | Yes, as a second tier with partial evidence |
 | D-15 | Entropy conditioning for RESEARCH | Defer the design to Phase 5; adopt AM-01 now so the claim is blocked until then |
 | D-03 | Recycle the Toeplitz seed across slots? | Not in v1; open research item |
-| D-16 | Define or remove frame type 2 | Remove from v1 |
+| D-16 | Define or remove frame type 2 | Remove from v1; a scope choice, not a security blocker |
 | D-20 | Does this review satisfy the Phase 0 exit condition? | No; see below |
 
 ## 7. Phase 0 gate assessment
@@ -379,11 +387,34 @@ These need the owner. Full entries are in DECISION_LOG.md.
 
 **Assessment: Phase 0 is not yet passed.** The reasons are procedural, not a broken design:
 
-1. The High findings F-01 to F-04 need a decision each. All four can be closed by specification text; none needs a design change.
-2. Decisions D-05, D-07, D-13 and D-14 change what the Phase 1 model must contain (R, the crash actions, the rollback negative controls), so they should be settled before modelling starts.
+1. The High findings F-01 to F-04 need a decision each. None needs a design change. Specification text can close them only in the sense of stating the requirement. Four statuses should be tracked separately: requirement specified, test implemented, evidence collected, assumption remains. Durability evidence and a physical entropy procedure come in later phases, and timing and rollback stay assumptions throughout.
+2. Decision D-14 fixes the crash and rollback actions of the Phase 1 model, and the model's assumptions, transition semantics and failure oracles need to be agreed before modelling starts. The final value of R does not: the model is parameterized over small R.
 3. The amendments are proposals. Phase 0 delivers a specification, and the specification has not yet been revised.
-4. This review is not independent human cryptographic review (D-20).
+4. Neither this review nor the second review (SECOND_REVIEW.md) is independent human cryptographic review; both are AI passes (D-20).
+5. The second review found errors in this one (section 8). The corrections are applied here but have not themselves been re-reviewed.
 
 **Suggested path to exit:** the owner rules on the decisions in section 6; the accepted amendments are applied to produce SPECIFICATION.md v0.2; the owner decides whether v0.2 goes to an outside reviewer before Phase 1 or whether Phase 1 (which is modelling only and handles no secrets) may start in parallel with that review.
 
 Nothing found in this review justifies starting implementation of the messaging application, and none has been started.
+
+## 8. Revisions after the second review
+
+SECOND_REVIEW.md (2026-12-01) reviewed the first version of these documents at commit 10bb235. Its eleven items were checked one by one and all were accepted, two with a qualification. The original text is in git history at that commit.
+
+| Item | What was wrong or missing in the first version | Where corrected |
+|---|---|---|
+| SR-01 | The plan's blanket rule that bad input writes no row contradicted the receiver, which must durably consume an attempt on a bad tag | IMPLEMENTATION_PLAN working rules |
+| SR-02 | F-13 said a flipped bit in a vault copy fails authentication. False for the pad: the packet authenticates and decrypts to different plaintext | F-13, AM-13; SECURITY_ARGUMENT assumption A8; THREAT_MODEL 3.3 |
+| SR-03 | The receiver-rollback negative control named current-state invariants that still pass after a rollback | F-04, F-10, AM-12; IMPLEMENTATION_PLAN Phase 1 |
+| SR-04 | A single-transaction sender was called equally safe (it violates S1); two live senders on one serialized ledger were listed as a failing control (they do not violate S1) | F-20, AM-18; DECISION_LOG D-12; IMPLEMENTATION_PLAN Phase 1 |
+| SR-05 | The pad-reuse example lost the seal commit, which does not free the slot; VM hard-stop evidence and its negative control were stated too firmly | F-03, AM-03; THREAT_MODEL 6; DECISION_LOG D-14; IMPLEMENTATION_PLAN Phase 4 |
+| SR-06 | Claim 8 asserted a single-epsilon active-secrecy bound with a proof that only supported twice that; the bad event and the leakage assumptions were loosely defined | SECURITY_ARGUMENT Claims 6 and 8; F-08; AM-08 held; DECISION_LOG D-21 |
+| SR-07 | The ban on "hash-based" conditioning also banned the universal-hash extractor the same finding recommended | F-01, AM-01 |
+| SR-08 | The R = 256 recommendation counted attacker bytes and ignored unmeasured receiver work | F-05, AM-05; DECISION_LOG D-05 |
+| SR-09 | The installation identifier was said to refuse a copied ledger directory; it only catches copies to another installation | F-04; IMPLEMENTATION_PLAN Phase 3 |
+| SR-10 | "Count equals R means locked" would discard the final permitted check if applied outside recovery; bounded retry was wrongly called a contradiction of liveness | F-19, AM-16 |
+| SR-11 | L = 0 was already permitted; multi-peer lookup is outside current scope; both wire constants are simply checked; gaps may be filled late | F-07, F-09, F-16, F-18 |
+
+**Qualifications.** On SR-06, the single-epsilon bound is believed correct, and the coupling argument the second review sketched is now written out in Claim 8, but it is unreviewed and AM-08 stays held. On SR-08, per-packet receiver cost does not depend on R; a larger R trades more work an injector can force against earlier permanent loss of the slot, and that trade is what Phase 4 should measure.
+
+**Second review's check script.** `docs/review_checks.ps1` enumerates the n = 3, t = 2 Toeplitz case, demonstrates the pad-only corruption example and recomputes the arithmetic. It was read for this revision and its indexing matches the spec. It was not run as part of this revision.

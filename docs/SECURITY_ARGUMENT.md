@@ -1,10 +1,10 @@
 # Entropy Ledger: Security Argument
 
-**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft, not audited | **Date:** 2026-12-01
+**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft, not audited | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md (Claims 6 and 8, assumptions A6 to A8)
 
 This document restates the cryptographic claims of the specification as numbered claims, each with its assumptions and a proof or a proof sketch, and says plainly what is not proved. It was derived independently from the specification text rather than copied from section 5.3. Where the two disagree, REVIEW_FINDINGS.md records the difference.
 
-Proof status: every proof below was checked by hand. Nothing here has been machine-checked or executed. The exhaustive small-parameter check (spec test C02) is the first planned mechanical confirmation.
+Proof status: every proof below was written and checked by hand by an AI reviewer. Nothing here has been machine-checked. The second review's script (`docs/review_checks.ps1`) enumerates Claims 2 and 3 for n = 3, t = 2 only; it was not run as part of this revision. The exhaustive small-parameter check planned as spec test C02 remains the first mechanical confirmation owned by the project. The proof of Claim 8 was written after the second review and has not been reviewed by anyone.
 
 ## 1. Notation
 
@@ -14,7 +14,7 @@ Proof status: every proof below was checked by hand. Nothing here has been machi
 - T: the t-by-n binary matrix with T[i,j] = s[n-1+i-j], 0 <= i < t, 0 <= j < n. The index n-1+i-j ranges over 0..n+t-2, which is exactly the 8575 seed bits.
 - tag(X) = T X + B over GF(2).
 - R: verification attempts allowed per receive slot (spec value 8).
-- N: slots per direction. Q: total adversarial verification attempts across every slot, direction, epoch and pair in the system.
+- N: slots per direction. Q: a maximum, fixed in advance, on the total number of adversarial verification attempts across every slot, direction, epoch and pair in the system. Q is a budget that the system enforces (through R and the number of slots provisioned), not the count realized in a particular run that an adversary chose when to stop.
 - delta: statistical distance between the real joint distribution of all vault secrets (given everything the adversary knows about them) and the uniform distribution.
 
 Two terms used throughout, for readers new to them:
@@ -33,8 +33,9 @@ Each claim lists which of these it uses. None of them is established by this doc
 | A3 | At most one distinct packet is ever produced for a given (epoch, direction, slot). This is spec property S1 and it rests on the durable ledger never losing a committed burn. | Persistence |
 | A4 | The receiver performs at most R tag verifications per slot over its whole lifetime, and none after a slot is terminal. Rests on the receiver ledger never losing a committed attempt. | Persistence |
 | A5 | Endpoints are honest and run the specified code; the provisioning environment is trusted and retains no copy. | Trust |
-| A6 | The traffic schedule (when and how many packets are sent) and all externally visible endpoint behavior are independent of plaintext content. | Application |
-| A7 | The receiver's response to a packet reveals at most one bit: accepted or not. | Implementation |
+| A6 | The traffic schedule (when and how many packets are sent) and all externally visible endpoint behavior are independent of plaintext content, for as long as no forged packet has passed a tag check. Nothing is assumed, and nothing is claimed, about behavior after that event. | Application |
+| A7 | What the adversary learns from submitting a packet is at most one bit: whether the tag check passed. For a genuine packet, anything further that is visible (accepted, already accepted, locked) is a function of the public delivery history only. | Implementation |
+| A8 | Both endpoints hold bit-identical copies of the vault. | Provisioning and storage |
 
 ## 3. Claims
 
@@ -98,7 +99,7 @@ The real and forced experiments are identical up to the first truly successful a
 
 **Statement.** Over the whole system, Pr[any forgery is ever accepted] <= Q / 2^128, where Q counts every adversarial verification attempt on every slot. With the per-slot cap, Q <= R times the number of receive slots in existence. For one pair, one epoch: Q <= 2 N R.
 
-**Proof.** Union bound over slots; independence across slots is not even required.
+**Proof.** Union bound over slots. The final inequality needs no independence between the per-slot events. The per-slot bound itself does use A1: Claim 5 is applied to one slot while the adversary also holds the transcripts of every other slot, and that is harmless only because the other slots' secrets, and therefore their transcripts, are independent of this slot's (s, B).
 
 **Numbers.** R = 8, N = 10^6: Q <= 1.6 * 10^7 = 2^23.93, bound 2^-104.07. The spec's "about 2^-104.1" is correct. The bound grows linearly with every epoch and pair ever provisioned, so a lifetime budget has to be stated for it to mean anything; see decision D-07.
 
@@ -114,23 +115,43 @@ The real and forced experiments are identical up to the first truly successful a
 
 - delta is a property of the whole vault jointly, about 3.4 * 10^10 bits for N = 10^6, including dependence between slots and any side information the adversary has about the source. It is not a per-bit bias.
 - No finite set of statistical tests can upper-bound delta. Tests can only reject particular defects. A value for delta can only come from a physical model of the source plus an information-theoretic extraction step whose error is proved from that model.
-- If the conditioning step is a hash function, block cipher or DRBG, the uniformity of its output is a computational or heuristic claim, and the argument in this document no longer holds as stated. See REVIEW_FINDINGS F-01.
+- If uniformity of the conditioned output is justified by a cryptographic hash, block cipher or DRBG, it is a computational or heuristic claim, and the argument in this document no longer holds as stated. A seeded universal hash used as an extractor is different: its error is proved from the source's min-entropy and the seed's independence, with no computational assumption. See REVIEW_FINDINGS F-01.
 
 ### Claim 8: secrecy against an active adversary
 
-**Uses:** A1 to A7.
+**Status:** proof written out after the second review pointed out that the first version did not justify its bound. Unreviewed. The specification should not adopt this claim (amendment AM-08) until it has been checked; until then the supported statements are Claim 1 (passive secrecy) and Claim 6 (authentication).
 
-**Statement.** Let F be the event that some forgery is accepted. Outside F, the adversary's view is identical to a view in which every adversarial packet is rejected, and that view is independent of all plaintexts by Claim 1. Therefore the adversary's view under any two message vectors differs by statistical distance at most Q / 2^128 + 2 * delta.
+**Uses:** A1 to A8.
+
+**The game.** A secret bit b is fixed. The adversary runs the whole system: for each send it supplies two valid frames (M0, M1), chosen adaptively from everything it has seen, and the sender encrypts M_b in the next slot. The adversary sees every packet, may drop, reorder, replay and inject at will up to the attempt budget Q, and learns what A7 allows. It finally guesses b.
+
+**The bad event F.** F occurs at the first moment the receiver's tag check passes on a packet that is not the genuine packet for its slot. F is defined at the tag check, so it includes a forged packet that goes on to fail parsing (REJECTED_AUTHENTICATED_FORMAT), not only one that reaches the inbox.
+
+**Statement.** The adversary's views for b = 0 and b = 1 are within statistical distance Q / 2^128 + 2 * delta. Equivalently, its probability of guessing b exceeds one half by at most half of that.
+
+**Proof (delta = 0 first).** Showing that each world is close to a common "reject everything" world and then using the triangle inequality would give 2 * Q / 2^128. To get a single term, the two worlds are instead built on the same random choices, so that F is literally the same event in both. This technique is called a coupling.
+
+Fix the adversary's own random choices. Draw, for every slot, a uniform ciphertext block C, a seed s and a mask B, all independent. In world b, define that slot's pad as P_b = M_b + C, where M_b is the frame the adversary supplied for that slot in world b.
+
+1. *Each world is distributed correctly.* C is fresh and independent of everything drawn or seen before the slot is used, and M_b depends only on the earlier view, so P_b is uniform and independent of the past and of (s, B). So each world, looked at alone, is an honest run of the real system with an ideal vault.
+2. *The two worlds show the adversary the same thing until F.* By induction over the adversary's actions. The genuine packet for a slot is (H, C, T (H || C) + B) in both worlds, because C, s and B are shared. A tag check depends only on the received bytes and on (s, B); it never touches the pad. So every tag check has the same outcome in both worlds, attempt counters and slot states evolve identically, and by A7 the feedback is identical. When a genuine packet is accepted, the receiver decrypts M_0 in one world and M_1 in the other, and by A6 nothing visible depends on which. So the adversary's view, and therefore its next action and its next pair of frames, are the same in both worlds.
+3. *F is the same event in both worlds.* Until F occurs, the injected packets are identical in the two worlds (step 2), and whether one of them passes its tag check depends only on shared quantities. So F happens in both worlds or in neither, at the same moment.
+4. *Bound.* Outside F the two views are identical. Hence the statistical distance between them is at most Pr[F], and Pr[F] <= Q / 2^128 by Claim 6, whose proof already covers adaptively chosen plaintexts and replays of genuine packets.
+
+**Non-ideal vault.** Each world with the real vault is within delta of the same world with an ideal vault (Claim 7), which adds 2 * delta.
 
 **Meaning.** Against an active adversary, secrecy is statistical with a stated error, not perfect. The spec's phrase "perfect secrecy" is accurate only for a passive adversary and delta = 0.
 
-**Why F matters for secrecy and not only for authenticity.** If a modified ciphertext C + Delta is accepted, the receiver decrypts to M + Delta and then reveals, through the format check and through whatever the application does next, a function of M + Delta. Because the adversary chose Delta, this is information about M.
+**Why F matters for secrecy and not only for authenticity.** If a modified ciphertext C + Delta passes the tag check, the receiver decrypts to M + Delta and then reveals, through the format check and through whatever the application does next, a function of M + Delta. Because the adversary chose Delta, this is information about M. The claim says nothing about how much is revealed after F; it only bounds the probability that F happens at all.
+
+**Points a reviewer should check.** Step 1's independence claim when frames are chosen adaptively. Step 2's reliance on A6 and A7, which are strong: any visible difference in how the receiving application treats two different messages, before F, falls outside the claim. Whether "locked" and "already accepted" outcomes really are functions of public history alone in the final state machine.
 
 ## 4. What is not claimed or not proved
 
 1. Nothing about the implementation. No code exists. Every claim is about the mathematical objects in the specification.
 2. Nothing about entropy quality. A1 is assumed.
 3. No protection once A3 fails. If two different packets are ever produced for one slot (rollback, clone, lost commit), the XOR of the two plaintext frames is revealed outright, and the two tags reveal T (X1 + X2), which is 128 linear equations on the seed.
+3a. No integrity once A8 fails in the pad. The tag covers the header and ciphertext and is computed from s and B only. If the two copies of P differ in some bit, the packet still authenticates and the receiver accepts a frame that differs from what was sent in exactly that bit. A difference in s or B instead makes the slot fail authentication.
 4. No bound once A4 fails. A receiver whose ledger is rolled back grants fresh attempts; Q is then unbounded by R.
 5. No sender non-repudiation and no third-party verifiability: both endpoints hold the same keys.
 6. No forward secrecy: the spec retains used pads on disk, so later theft of either vault decrypts all recorded traffic for that epoch.
@@ -147,7 +168,8 @@ The real and forced experiments are identical up to the first truly successful a
 | A3 (one packet per slot) | Claim 1 fails completely for the affected slots; Claim 4 weakens |
 | A4 (attempt cap durable) | Claims 6 and 8 lose their numeric bound |
 | A5 (honest endpoints, clean provisioning) | Everything |
-| A6 (schedule independent of plaintext) | Claim 1 holds for contents but the schedule itself leaks |
+| A6 (schedule and visible behavior independent of plaintext) | Claim 1 holds for contents but the schedule itself leaks; Claim 8 does not apply |
+| A8 (identical vault copies) | Pad mismatch: wrong plaintext accepted as authentic. Seed or mask mismatch: slot unusable |
 
 ## 6. Possible reduction in key cost (not adopted)
 

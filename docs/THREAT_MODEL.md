@@ -1,6 +1,6 @@
 # Entropy Ledger: Threat Model
 
-**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft | **Date:** 2026-12-01
+**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
 
 This expands section 2 of the specification into something that can be tested against. Where the specification is silent or inconsistent, this document states the gap and points to the finding in REVIEW_FINDINGS.md rather than choosing silently. Items marked **OPEN** need an owner decision before Phase 1.
 
@@ -62,19 +62,21 @@ Each exclusion lists what happens if it occurs, because excluding a threat does 
 | Compromise of provisioner, media or delivery | Total loss for the epoch | No |
 | Entropy source defect or compromise | Bounds degrade by an unknown delta, possibly to nothing | Partly: gross defects only |
 | Sender state rollback or clone (backup restore, VM snapshot revert, copied directory, file sync) | Pad reuse: XOR of two plaintext frames disclosed; tag key partially disclosed | Not at the sender. Possibly at the receiver (AM-10) |
-| Receiver state rollback or clone | Attempt counters reset, so the forgery bound no longer holds; replayed genuine packets are accepted again, so duplicate inbox rows across the rollback | No |
+| Receiver state rollback or clone | Attempt counters reset, so the forgery bound no longer holds; replayed genuine packets are accepted again. The restored inbox still shows one row per packet, so the repeat is visible only to a record the rollback does not rewind | No |
+| Accidental corruption of one vault copy, at provisioning or later | In the pad: the packet still authenticates and different plaintext is accepted. In the seed or mask: the slot fails authentication permanently | At import, by a private integrity check over the whole package (AM-13). After import: OPEN, either excluded or checked on read |
 | Storage that acknowledges fsync without persisting; power loss on such storage | Same as rollback of the last transactions | No |
 | Adversarial modification of the ledger or vault files | Arbitrary | Only gross corruption |
 | Power, EM, cache or memory side channels | Leakage of P, s, B | No |
 
-Rollback deserves emphasis. It is listed as out of scope, yet for a hobbyist or research deployment it is the most likely way the central property (no slot reuse) fails, and it happens through ordinary well-meant actions: restoring a backup, reverting a VM snapshot, copying a project folder to another machine, or a sync tool resolving a conflict. See F-04.
+Rollback deserves emphasis. It is listed as out of scope, yet for a hobbyist or research deployment it is, in this reviewer's judgment and without measurement, the most likely way the central property (no slot reuse) fails, and it happens through ordinary well-meant actions: restoring a backup, reverting a VM snapshot, copying a project folder to another machine, or a sync tool resolving a conflict. See F-04.
 
 ## 4. Security goals
 
 | ID | Goal | Holds against | Depends on |
 |---|---|---|---|
 | G1 | Message contents are perfectly secret from a passive adversary | Section 3.1 adversary who does not inject | A1, A2, A3, A6 |
-| G2 | Message contents are secret from an active adversary up to statistical error Q / 2^128 + 2 delta | Section 3.1 | A1 to A7 |
+| G2 | Message contents are secret from an active adversary up to statistical error Q / 2^128 + 2 delta. Provisional: rests on SECURITY_ARGUMENT Claim 8, whose proof is unreviewed (D-21) | Section 3.1 | A1 to A8 |
+| G2a | A packet the peer did send is accepted with the plaintext the peer sent | Honest endpoints | A8 (identical vault copies) |
 | G3 | The probability that any packet not produced by the peer is ever accepted is at most Q / 2^128 + delta | Section 3.1 | A1, A2, A3, A4, A7 |
 | G4 | No pad or tag key is used for two different packets | Supported crash set (section 6) | Durable ledger |
 | G5 | Each accepted packet is inserted into the durable inbox at most once | Supported crash set | Durable ledger |
@@ -107,7 +109,9 @@ This matters because the two cases exercise different things. After a process ki
 Proposed resolution (amendment AM-03), two tiers:
 
 - **Tier 1, supported and tested in Phases 3 and 4:** process kill at any instruction; concurrent callers; disk full; I/O errors returned to the application.
-- **Tier 2, supported by assumption and tested as far as practical in Phase 4:** OS crash and power loss on storage that honors flush requests. Evidence: whole-VM hard stop tests on a named hypervisor and storage configuration, plus a negative control with synchronous writes disabled that must fail. Storage that does not honor flushes remains excluded.
+- **Tier 2, supported by assumption and tested as far as practical in Phase 4:** OS crash and power loss on storage that honors flush requests. Evidence, in two kinds. First, a deterministic fault-injecting storage layer under SQLite that discards or reorders unsynced writes; under it, a negative control with synchronous writes disabled must lose a burn commit. Second, whole-VM hard-stop tests on a named hypervisor and storage configuration, as partial integration evidence only: a hard stop of the guest does not necessarily destroy data the host has already accepted, so a negative control that survives there is inconclusive. Each test records which volatile layers it destroys. Storage that does not honor flushes remains excluded.
+
+The failure to aim at is loss of the burn commit. Losing only the later seal commit leaves the slot burned and abandoned, which costs a message but does not reuse a pad.
 
 ## 7. Assurance profiles
 
@@ -128,10 +132,11 @@ Status values: *by design* (follows from the protocol), *testable* (evidence can
 | A1 uniform independent vault | Assumed | Source model plus extractor proof for RESEARCH; none for TEST |
 | A2 no leakage beyond wire and accept/reject | Assumed | None; documented limitation |
 | A3 one packet per slot | Testable under crash tiers; assumed under rollback | TLA+ S1, recovery tests R01 to R07, negative control R08 |
-| A4 durable attempt cap | Testable under crash tiers; assumed under rollback | TLA+ S5, R04, new receiver-rollback negative control |
+| A4 durable attempt cap | Testable under crash tiers; assumed under rollback | TLA+ S5, R04, new receiver-rollback negative control over ghost histories that rollback does not rewind |
+| A8 identical vault copies | Testable at import; OPEN afterwards | Private whole-package integrity check on both copies; pad-only corruption test |
 | A5 honest endpoints and clean provisioning | Assumed | Provisioning procedure document (Phase 5) |
 | A6 schedule independent of plaintext | Assumed; application responsibility | None |
 | A7 one-bit verification feedback | Testable in part | Constant-time comparison API; no receiver network response; documented residual |
-| Storage honors flush | Assumed | VM hard-stop tests give partial evidence only |
-| Single live instance per ledger | Testable | Exclusive lock test; clone negative control |
+| Storage honors flush | Assumed | Fault-injection tests cover the software's use of flushes; VM hard-stop tests give partial evidence for one stack; neither covers a physical disk |
+| Single live instance per ledger | Testable for one ledger path; a second copy on the same installation is not caught by the proposed tripwires | Exclusive lock test; clone negative control |
 | Local, non-network filesystem | Testable at startup in part | Documented requirement |

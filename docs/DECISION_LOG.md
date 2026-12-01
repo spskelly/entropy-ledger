@@ -1,6 +1,6 @@
 # Entropy Ledger: Decision Log
 
-**Started:** 2026-12-01 | **Applies to:** SPECIFICATION.md v0.1-draft
+**Started:** 2026-12-01 | **Applies to:** SPECIFICATION.md v0.1-draft | **Revised:** 2026-12-01 after SECOND_REVIEW.md (D-05, D-07, D-12, D-14, D-15, D-16, D-17, D-20; D-21 added)
 
 Every design decision and every tunable value is recorded here with its value, units, the evidence behind it and what would change it. When a decision is reversed or a value retuned, the entry is updated in place and the earlier value and reason are kept.
 
@@ -43,9 +43,9 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Reason:** per-attempt forgery probability 2^-128, which leaves room for large attempt budgets (see D-05, D-07).
 
 ### D-05 Verification attempts per receive slot (R)
-- **Status:** OPEN. Review: change.
+- **Status:** OPEN. Review: keep 8 as a provisional baseline; measure before changing.
 - **Spec value:** 8 attempts per slot, counting every attempt including the genuine packet and interrupted attempts.
-- **Evidence for 8:** none stated in the spec.
+- **Evidence for 8:** none stated in the spec. No value has a measured basis yet.
 - **Trade-off (N = 10^6 slots per direction, two directions):**
 
 | R | Forgery bound | Junk traffic to lock one slot | To lock one direction |
@@ -54,9 +54,11 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 | 256 | 2^-99.1 | 274 kB | 274 GB |
 | 65,536 | 2^-91.1 | 70 MB | 70 TB |
 
-- **Reviewer recommendation:** 256. The forgery bound barely moves and silent lockout becomes 32 times more expensive. The counter fits in the same column.
-- **Constraint:** any value must keep the D-07 lifetime budget satisfied. R = 1 is unsafe for availability because an interrupted genuine receive would lock the slot.
-- **Affects:** Phase 1 model constant (model uses R = 1..2 regardless), spec sections 5.3 and 7.2.
+- **What the table leaves out:** receiver work. A larger R permits proportionally more durable reservations and MAC evaluations per targeted slot (1,081,344 matrix entries per attempt in the reference MAC). Per-packet cost is the same at any R; R sets how much work an injector can force before the slot is permanently lost. Receiver throughput is unmeasured.
+- **Reviewer recommendation (revised 2026-12-01):** keep 8 as provisional and compare 8 against 256 in Phase 4 on receiver work, reservation latency, lockouts and useful delivery.
+- **Earlier recommendation, withdrawn:** raise to 256 now, on the grounds that the forgery bound barely moves and lockout becomes 32 times more expensive for the attacker. Withdrawn because it weighed attacker bytes only and had no measurement behind it (SECOND_REVIEW SR-08).
+- **Constraint:** any value must keep the D-07 budget satisfied. R = 1 is unsafe for availability because an interrupted genuine receive would lock the slot. A malicious relay can suppress delivery at any R.
+- **Affects:** spec sections 5.3 and 7.2. Does not block Phase 1: the model is parameterized and uses R = 1..2.
 
 ### D-06 One receiver worker
 - **Status:** Review: keep
@@ -81,10 +83,11 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Consequence:** rollback is undetectable; this is a stated limitation, not a mitigated risk.
 
 ### D-12 Sender uses two transactions: burn, then seal
-- **Status:** Review: keep, record rationale; change the representation to a cursor (AM-18)
+- **Status:** Review: keep, record rationale. Representing FREE and BURNED as a cursor is optional (AM-18).
 - **Reason to keep:** with burn-first, no-reuse depends only on the burn committing before the secret is read. It does not depend on later steps being ordered correctly.
 - **Cost:** a crash between burn and seal wastes one slot (2112 secret bytes). To be measured in Phase 4.
-- **Alternative rejected by reviewer:** a single transaction covering allocate, construct and outbox insert. Equally safe under the stated model and wastes nothing, but makes no-reuse depend on the emit-after-commit ordering as well.
+- **Alternative rejected:** a single transaction covering allocate, construct and outbox insert. It wastes nothing, but a crash after construction and before commit frees the slot again and the next allocation constructs a second packet under the same secrets. That violates S1, which counts seals never transmitted. It preserves only the weaker property that no two ciphertexts are exposed, and only if emit-after-commit ordering is perfect.
+- **Correction (2026-12-01):** the first version of this entry called the alternative "equally safe under the stated model". That was wrong with respect to S1 (SECOND_REVIEW SR-04).
 
 ### D-19 Used pads are retained on disk
 - **Status:** Review: keep for v1 as a documented limitation (F-15)
@@ -95,8 +98,8 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 ### D-07 Lifetime verification attempt budget
 - **Status:** OPEN
 - **Question:** what is the largest Q, over every pair and epoch the system will ever have, that the published bound should cover?
-- **Reviewer recommendation:** 2^48 attempts, giving a lifetime forgery bound of 2^-80 before adding delta. At R = 256 this covers about 10^12 receive slots, far beyond anything provisionable.
-- **Why it matters:** without a ceiling, the figure 2^-104.1 describes one epoch of one pair and nothing else (F-14).
+- **Reviewer recommendation (revised 2026-12-01):** first define the accounting domain (which pairs, epochs and endpoints are counted, and how delta from each vault is added up). A ceiling of 2^48 attempts would then give 2^-80 before adding delta; at R = 8 that covers about 3.5 * 10^13 receive slots. No online global counter is needed if provisioning budgets bound total capacity. A fixed ceiling is optional provided every reported result states its own Q and delta.
+- **Why it matters:** without a stated domain, the figure 2^-104.1 describes one epoch of one pair and nothing else (F-14).
 
 ### D-13 Scope of timing in the threat model
 - **Status:** OPEN
@@ -105,23 +108,25 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 
 ### D-14 Supported crash set
 - **Status:** OPEN
-- **Options:** (a) process kill only; (b) process kill fully tested, plus OS crash and power loss on flush-honoring storage with partial evidence from VM hard-stop tests and a synchronous-off negative control.
+- **Options:** (a) process kill only; (b) process kill fully tested, plus OS crash and power loss on flush-honoring storage, with evidence from a deterministic fault-injecting storage layer (negative control must fail) and partial evidence from VM hard-stop tests (a surviving negative control there is inconclusive).
 - **Reviewer recommendation:** (b). Option (a) would leave the configuration the safety argument depends on with no evidence at all (F-03).
+- **Revised 2026-12-01:** the fault-injecting layer was added and the VM evidence downgraded to partial, because a guest hard stop does not necessarily destroy host-cached data (SECOND_REVIEW SR-05). No VM is to be stopped without a preview and go-ahead.
 - **Affects:** Phase 1 model (crash actions), Phase 4 harness, spec 7.3 and 11.
 
 ### D-15 Entropy conditioning for the RESEARCH profile
 - **Status:** OPEN; design deferrable to Phase 5
-- **Decision needed now:** adopt AM-01, so that RESEARCH cannot be claimed until a source model, an information-theoretic extractor and a vault-wide delta are documented.
+- **Decision needed now:** adopt AM-01, so that RESEARCH cannot be claimed until a source model, an information-theoretic extractor and a vault-wide delta are documented. Conditional mathematics and synthetic TEST work are not blocked. AM-01 does not forbid hashing as such; it forbids resting uniformity on a computational or heuristic argument (revised after SECOND_REVIEW SR-07).
 - **Decision needed in Phase 5:** which source, which extractor, where the extractor seed comes from, and what raw-to-output ratio that implies.
 
 ### D-16 Frame type 2 (opaque data)
 - **Status:** OPEN
 - **Options:** remove from v1; or define its delivery.
-- **Reviewer recommendation:** remove. An undefined type is one more way for sender and receiver to disagree (F-09).
+- **Reviewer recommendation:** remove. An undefined type is one more way for sender and receiver to disagree (F-09). This is a scope choice; defining a byte-valued consumer would also be coherent, and neither option is a security blocker.
 
 ### D-17 epoch_id generation
 - **Status:** Review: change (AM-07)
-- **Proposal:** 16 bytes from the OS random generator at provisioning; never from vault entropy; unique across all epochs an endpoint has imported; import refused on collision.
+- **Proposal:** 16 bytes from the OS random generator at provisioning; never from vault entropy; unique across all epochs an endpoint has imported, with retired epochs kept as tombstones; import refused on collision.
+- **Reason, narrowed 2026-12-01:** enforcing the no-reimport rule. Lookup across several peers is a future-scope reason only, since the project is two endpoints (SECOND_REVIEW SR-11).
 
 ### D-18 Location of project documents
 - **Status:** Review: note
@@ -132,6 +137,12 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Facts:** the review in REVIEW_FINDINGS.md was done by an AI assistant in one session, by hand, with no execution. It found no error in the core mathematics and four High findings about assumptions and evidence.
 - **Options:** (a) treat it as a first pass and seek a human cryptographer for the construction and bound before RESEARCH claims, while letting Phase 1 modelling proceed; (b) require outside review before any further phase; (c) accept it as sufficient for a research POC that handles no real traffic.
 - **Reviewer recommendation:** (a).
+- **Update 2026-12-01:** a second AI review (SECOND_REVIEW.md) found one factual error and several wrong test expectations in the first, all now corrected. Two AI passes still do not amount to human cryptographic review. The second review recommends agreeing a narrow TEST-only modelling gate; changing the gate policy needs an explicit owner decision recorded here.
+
+### D-21 Adopt the active-secrecy statement in the specification (AM-08)?
+- **Status:** OPEN. Review: hold.
+- **Facts:** the first version of SECURITY_ARGUMENT Claim 8 stated the bound Q / 2^128 + 2 delta with a proof that supported only twice the first term. A coupling proof for the stated bound has since been written out. It is unreviewed.
+- **Recommendation:** keep the spec's narrower passive-secrecy statement and the authentication bound until Claim 8 has been checked by a qualified reviewer.
 
 ## Tunable values at a glance
 
@@ -144,6 +155,6 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 | Authenticated input n | 8448 | bits | (32 + 1024) * 8 | Derived |
 | Seed bits used | 8575 | bits | n + t - 1 | Derived |
 | Secret bytes per slot | 2112 | bytes | 1024 + 1072 + 16 | Derived; depends on D-03 |
-| R | 8 | attempts per slot | D-05 | Yes, OPEN |
+| R | 8 | attempts per slot | D-05 | Yes, provisional; to be measured against 256 |
 | Lifetime Q | unset | attempts | D-07 | OPEN |
 | N | not fixed | slots per direction | 10^6 is the spec's worked example only | Example |
