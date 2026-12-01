@@ -1,0 +1,137 @@
+# Entropy Ledger: Threat Model
+
+**Applies to:** SPECIFICATION.md v0.1-draft | **Status:** Phase 0 review draft | **Date:** 2026-12-01
+
+This expands section 2 of the specification into something that can be tested against. Where the specification is silent or inconsistent, this document states the gap and points to the finding in REVIEW_FINDINGS.md rather than choosing silently. Items marked **OPEN** need an owner decision before Phase 1.
+
+## 1. Assets
+
+| ID | Asset | Property wanted | Where it lives |
+|---|---|---|---|
+| AS1 | Message plaintext | Confidentiality, integrity | Sender memory, receiver inbox table |
+| AS2 | Pad P per slot | Confidentiality; used at most once | Both vault files; provisioner while it exists |
+| AS3 | Authentication secrets s, B per slot | Confidentiality; one genuine tag per slot | Same as AS2 |
+| AS4 | Sender allocation state | Integrity, durability, monotonicity | Sender ledger DB |
+| AS5 | Receiver attempt counters and slot states | Integrity, durability, monotonicity | Receiver ledger DB |
+| AS6 | Outbox wire bytes | Integrity (exact bytes), durability | Sender ledger DB |
+| AS7 | Inbox records | Integrity, at-most-once insertion | Receiver ledger DB |
+| AS8 | Vault capacity (unused slots) | Availability | Both endpoints |
+
+AS4 and AS5 are unusual: in most applications losing the last committed transaction is a data-loss annoyance. Here, losing a committed burn (AS4) can lead to pad reuse, and losing a committed attempt (AS5) hands the adversary extra forgery attempts. Durability is a security property in this design.
+
+## 2. Parties and trust
+
+| Party | Trusted for | Not trusted for |
+|---|---|---|
+| Endpoint A, endpoint B (process, OS, local disk) | Everything | Nothing is withheld from them. A compromised endpoint ends all guarantees. |
+| Provisioner (machine, operator, media) | Generating, copying and delivering vaults; leaving no residue | It sees every secret of the epoch. It is the single most valuable target and the spec says least about it (F-13). |
+| Entropy source | Producing bits that satisfy assumption A1 | Cannot be validated by testing alone (F-01) |
+| Relay | Nothing | May read, store, drop, delay, reorder, duplicate, modify and inject |
+| Network | Nothing | Same as relay |
+| The other endpoint | Honest behavior | Either endpoint can forge messages "from" the other; there is no non-repudiation |
+
+## 3. Adversary
+
+### 3.1 In scope (baseline, all profiles)
+
+- Unbounded computation and unbounded storage, for unbounded time.
+- Full control of the relay and network: read, record, drop, delay, reorder, duplicate, modify, inject, for any packet in either direction.
+- Knowledge of the specification, the code, all public identifiers (epoch IDs, roles, slot counts), and all headers.
+- Injection of packets aimed at any slot index, including slots the sender has not used yet.
+- Influence over plaintexts (chosen or known plaintext), including adaptively.
+- Observation of whether an injected packet was accepted, to the extent endpoint behavior reveals it.
+- Unlimited attempts, limited only by what the receiver's durable counters enforce.
+
+### 3.2 Timing: OPEN
+
+The specification says the adversary may "observe timing" and in the same paragraph places "side channels" outside the model. These cannot both be taken at face value, because the forgery bound assumes the adversary learns only accept or reject (SECURITY_ARGUMENT Claim 5), and a Python implementation gives no control over secret-dependent timing.
+
+Proposed resolution (amendment AM-02): split timing in two.
+
+- **In scope:** network-visible timing of packet transmission (when the sender sends, when a reply appears). This is traffic analysis and the design does not hide it.
+- **Out of scope for TEST and RESEARCH, stated as an unmitigated limitation:** fine-grained timing of verification and decryption at the receiver as observed by a remote party. The receiver SHOULD give no network response to any received packet, which removes the direct channel, but a co-located or relay-positioned observer who can correlate arrival with later behavior is not addressed.
+
+### 3.3 Out of scope (excluded, not mitigated)
+
+Each exclusion lists what happens if it occurs, because excluding a threat does not make it harmless.
+
+| Excluded threat | Consequence if it happens | Detectable in software? |
+|---|---|---|
+| Endpoint compromise (malware, malicious OS, physical access while unlocked) | Total loss | No |
+| Theft of a vault file at rest, at any later time | All recorded traffic for that epoch, past and future, is readable; all tags forgeable | No. Used pads are retained (F-15) |
+| Compromise of provisioner, media or delivery | Total loss for the epoch | No |
+| Entropy source defect or compromise | Bounds degrade by an unknown delta, possibly to nothing | Partly: gross defects only |
+| Sender state rollback or clone (backup restore, VM snapshot revert, copied directory, file sync) | Pad reuse: XOR of two plaintext frames disclosed; tag key partially disclosed | Not at the sender. Possibly at the receiver (AM-10) |
+| Receiver state rollback or clone | Attempt counters reset, so the forgery bound no longer holds; replayed genuine packets are accepted again, so duplicate inbox rows across the rollback | No |
+| Storage that acknowledges fsync without persisting; power loss on such storage | Same as rollback of the last transactions | No |
+| Adversarial modification of the ledger or vault files | Arbitrary | Only gross corruption |
+| Power, EM, cache or memory side channels | Leakage of P, s, B | No |
+
+Rollback deserves emphasis. It is listed as out of scope, yet for a hobbyist or research deployment it is the most likely way the central property (no slot reuse) fails, and it happens through ordinary well-meant actions: restoring a backup, reverting a VM snapshot, copying a project folder to another machine, or a sync tool resolving a conflict. See F-04.
+
+## 4. Security goals
+
+| ID | Goal | Holds against | Depends on |
+|---|---|---|---|
+| G1 | Message contents are perfectly secret from a passive adversary | Section 3.1 adversary who does not inject | A1, A2, A3, A6 |
+| G2 | Message contents are secret from an active adversary up to statistical error Q / 2^128 + 2 delta | Section 3.1 | A1 to A7 |
+| G3 | The probability that any packet not produced by the peer is ever accepted is at most Q / 2^128 + delta | Section 3.1 | A1, A2, A3, A4, A7 |
+| G4 | No pad or tag key is used for two different packets | Supported crash set (section 6) | Durable ledger |
+| G5 | Each accepted packet is inserted into the durable inbox at most once | Supported crash set | Durable ledger |
+| G6 | Network events never change which slots the sender may use | Always | Design (no network input to allocation) |
+| G7 | On exhaustion, detected inconsistency or unsupported recovery, the endpoint stops rather than continues | Supported crash set | Implementation |
+
+Assumption IDs refer to SECURITY_ARGUMENT.md section 2.
+
+Explicit non-goals, restated because each is something a user might assume: delivery, delivery confirmation, ordering across directions, exactly-once application effects, anonymity, metadata privacy, forward secrecy, post-compromise security, non-repudiation, availability under injection, and any guarantee after rollback.
+
+## 5. Attack surface by trust boundary
+
+| Boundary | Input an adversary controls | Main risks | Spec reference |
+|---|---|---|---|
+| Network to receiver | Arbitrary bytes of any length | Parser confusion; attempt exhaustion (F-05); forced disk syncs (F-17); forgery | 4, 7.2 |
+| Receiver to application | Decrypted frame content after authentication | Format oracle after a successful forgery; duplicate or unordered presentation (F-16) | 7.2 |
+| Application to sender | Plaintext, call concurrency, call timing | Concurrent allocation races (F-06); schedule leaks content | 7.1 |
+| Sender to network | None (output only) | Emitting bytes that are not the committed outbox bytes | 7.1 |
+| Process to disk | None in baseline; crash timing | Lost or torn commits; uncertain commit outcome (F-03, F-06) | 7, 7.3 |
+| Provisioner to endpoints | None in baseline | Mismatched copies; residue; role confusion; epoch ID collision (F-07, F-13) | 6 |
+| Operator to endpoint | Backups, copies, snapshots, CLI arguments | Rollback and cloning (F-04) | 7.3 |
+| Client to relay | None trusted | Queue flooding, queue draining by third parties (F-17) | 8 |
+
+## 6. Crash model: OPEN
+
+The specification supports "process kill, restart, partial transactions, interrupted writes under the documented database/filesystem durability model". It does not say whether sudden power loss or OS crash is supported.
+
+This matters because the two cases exercise different things. After a process kill, the operating system still holds every write the process made and will flush it; the application's fsync calls are irrelevant. Only an OS crash or power loss tests whether committed transactions are really on stable storage. The verification matrix (R01 to R07) contains only process-kill and I/O-error cases, so as written it cannot tell a correctly configured database from one running with synchronous writes disabled (F-03).
+
+Proposed resolution (amendment AM-03), two tiers:
+
+- **Tier 1, supported and tested in Phases 3 and 4:** process kill at any instruction; concurrent callers; disk full; I/O errors returned to the application.
+- **Tier 2, supported by assumption and tested as far as practical in Phase 4:** OS crash and power loss on storage that honors flush requests. Evidence: whole-VM hard stop tests on a named hypervisor and storage configuration, plus a negative control with synchronous writes disabled that must fail. Storage that does not honor flushes remains excluded.
+
+## 7. Assurance profiles
+
+The three profiles in the specification are kept. Review notes:
+
+- **TEST**: no change. All Phases 1 to 4 work happens here.
+- **RESEARCH**: the allowed claim, "conditional information-theoretic argument under model", is only meaningful once the conditioning step is specified and is itself information-theoretic. Until then RESEARCH has no defined entropy procedure and cannot be entered (F-01).
+- **HARDENED**: future; unchanged.
+
+No profile currently claims resistance to remote timing observation, rollback, or vault theft.
+
+## 8. Assumption register
+
+Status values: *by design* (follows from the protocol), *testable* (evidence can be produced in a later phase), *assumed* (cannot be established within this project).
+
+| Assumption | Status | Evidence planned |
+|---|---|---|
+| A1 uniform independent vault | Assumed | Source model plus extractor proof for RESEARCH; none for TEST |
+| A2 no leakage beyond wire and accept/reject | Assumed | None; documented limitation |
+| A3 one packet per slot | Testable under crash tiers; assumed under rollback | TLA+ S1, recovery tests R01 to R07, negative control R08 |
+| A4 durable attempt cap | Testable under crash tiers; assumed under rollback | TLA+ S5, R04, new receiver-rollback negative control |
+| A5 honest endpoints and clean provisioning | Assumed | Provisioning procedure document (Phase 5) |
+| A6 schedule independent of plaintext | Assumed; application responsibility | None |
+| A7 one-bit verification feedback | Testable in part | Constant-time comparison API; no receiver network response; documented residual |
+| Storage honors flush | Assumed | VM hard-stop tests give partial evidence only |
+| Single live instance per ledger | Testable | Exclusive lock test; clone negative control |
+| Local, non-network filesystem | Testable at startup in part | Documented requirement |
