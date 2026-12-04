@@ -32,7 +32,7 @@ These definitions are used by Claims 4 to 8 and are meant to be the only definit
 - **Genuine packet** for a slot at a given moment: the exact 1,072 bytes that the sender has committed to its outbox for that slot, if that commit has happened by then. Before the commit there is no genuine packet for the slot. By A3 there is never more than one.
 - **MAC check**: one evaluation of the tag comparison at the receiver. The receiver makes a check only after durably reserving an attempt on an eligible slot. A submission that is discarded before that point (wrong structure, unknown epoch, terminal slot, exhausted slot) is not a MAC check, and its outcome depends only on public information. A check that is interrupted after the reservation counts as a check.
 - **Non-genuine check**: a MAC check on a packet that is not the genuine packet for its slot at that moment. This includes any check on a slot the sender has not yet sealed.
-- **Bad event F**: some non-genuine check passes. F is defined at the tag check. It does not matter what the receiver does next: the packet may be parsed and inserted into the inbox, or it may fail parsing and leave the slot REJECTED_AUTHENTICATED_FORMAT. Both are F.
+- **Bad event F** (the third review calls the same event BAD_MAC_ACCEPT): some non-genuine check passes. F is defined at the tag check. It does not matter what the receiver does next: the packet may be parsed and inserted into the inbox, or it may fail parsing and leave the slot REJECTED_AUTHENTICATED_FORMAT. Both are F.
 - **Q**: the largest number of non-genuine checks that can occur in the accounting domain. It is a maximum fixed in advance and enforced by the system, not the count realized in a particular run. Since every MAC check, genuine or not, consumes one of the slot's R attempts (A4), Q is at most R times the number of receive slots in the domain.
 - **Counterfactual experiment**: the real system with one change. Every non-genuine check is answered "fail", whatever the truth, and the receiver's state is updated as for a failed check. Genuine packets are processed exactly as in the real system, including acceptance and the slot becoming terminal.
 
@@ -101,7 +101,7 @@ Each claim lists which of these it uses. None of them is established by this doc
 
 Replaying (X, a) unchanged is not a non-genuine check and is not covered by this claim; it passes with certainty, as it should. A packet whose slot, direction or epoch field has been changed is checked under the secrets of the slot it now names, which are independent of the slot it came from; it is then a non-genuine packet for that slot, in whichever of the two cases applies there.
 
-**Limit.** 2^-128 is not zero and cannot be made zero: for any authentication scheme with t-bit tags, guessing a tag succeeds with probability at least 2^-t.
+**Limit.** 2^-128 is not zero and cannot be made smaller with a 128-bit tag. In any authentication scheme with t-bit tags, a uniformly guessed tag succeeds with probability at least 2^-t, provided two things hold: some tag is valid for the input the guesser chose, and the receiver will actually perform a check on the submission. (Corrected 2026-12-04: the earlier wording omitted both conditions, THIRD_REVIEW TR-12. In this protocol a packet that fails the structural checks, or that names a terminal or exhausted slot, is never checked, and succeeds with probability zero.)
 
 ### Claim 5: adaptive multi-attempt bound for one slot
 
@@ -162,7 +162,7 @@ A1 is used where step 2 treats the other slots' secrets as part of W: transcript
 
 - *Independent vaults.* If the vaults in the domain come from independent sources with independent extractor seeds, the domain's delta is at most the sum of the vaults' deltas. (The distance between two product distributions is at most the sum of the distances of the factors.)
 - *Many blocks extracted from one source with one reused seed.* The per-block extractor errors may be added if all three of these hold: each raw block has its stated min-entropy conditional on every earlier raw block and on the adversary's side information; the extractor is a strong extractor, meaning its output is close to uniform even to someone who knows the seed; and the seed is independent of every raw block. The reasoning replaces one block's output with true uniform bits at a time, starting from the last block.
-- *Correlated blocks with no conditional bound.* No sum is justified. The extractor's guarantee for one block says nothing about how two outputs relate. The extreme case shows why: if the source emits the same raw block twice and the seed is reused, the two outputs are identical. In this protocol that is two slots with the same pad, which is the pad-reuse failure, produced with every per-block figure looking perfect.
+- *Correlated blocks with no conditional bound.* No sum is justified. The extractor's guarantee for one block says nothing about how two outputs relate. The extreme case shows why: if the source emits the same raw block twice and the seed is reused, the two outputs are identical. In this protocol that is two slots with the same pad, which is the pad-reuse failure, produced with every per-block figure looking perfect. The third review gives the same point in its plainest form: fill every slot with a copy of one perfectly uniform block. Each slot examined alone is ideal; the vault is useless.
 - *The seed.* If the seed is only close to uniform, its own distance is added once for each independent seed. The provisioning document has to say where a uniform, independent seed comes from without assuming the thing it is trying to produce.
 
 ### Claim 8: secrecy against an active adversary
@@ -173,7 +173,7 @@ A1 is used where step 2 treats the other slots' secrets as part of W: transcript
 
 **The game.** A secret bit b is fixed. The adversary runs the whole system: for each send it supplies two valid frames (M0, M1), chosen adaptively from everything it has seen, and the sender encrypts M_b in the next slot. The adversary sees every packet, may drop, reorder, replay and inject at will, before or after the corresponding send, subject to the receiver's attempt caps, and learns what A7 allows. Crashes and restarts may occur on a schedule that A6 makes independent of plaintext and secrets. The adversary finally guesses b.
 
-**Statement.** The adversary's views for b = 0 and b = 1 are within statistical distance Q / 2^128 + 2 * delta. Equivalently, its probability of guessing b exceeds one half by at most half of that.
+**Statement.** The adversary's views for b = 0 and b = 1 are within statistical distance min(1, Q / 2^128 + 2 * delta). Equivalently, its probability of guessing b exceeds one half by at most half of that. (The cap at 1 is there because a statistical distance can never exceed 1; without it the formula would be true but meaningless for a very large Q or delta.)
 
 **Proof (delta = 0 first).**
 
@@ -221,7 +221,7 @@ So the views agree at every step before F, and F happens in both worlds or in ne
 1. Nothing about the implementation. No code exists. Every claim is about the mathematical objects in the specification.
 2. Nothing about entropy quality. A1 is assumed.
 3. No protection once A3 fails. If two different packets are ever constructed for one slot (rollback, clone, lost commit, a second construction inside one process), the XOR of the two plaintext frames is revealed outright, and the two tags reveal T (X1 + X2), which is 128 linear equations on the seed.
-3a. No integrity once A8 fails in the pad. The tag covers the header and ciphertext and is computed from s and B only. If the two copies of P differ in some bit, the packet still authenticates and the receiver accepts a frame that differs from what was sent in exactly that bit. A difference in B always makes the genuine packet fail its check. A difference in s usually does, but not always: the last stored bit of S is unused, and a difference in the used bits changes the tag only when the difference matrix applied to the particular X is nonzero. So a seed mismatch can go unnoticed on some packets.
+3a. No integrity once A8 fails in the pad. The tag covers the header and ciphertext and is computed from s and B only. If the two copies of P differ in some bit, the packet still authenticates and the receiver accepts a frame that differs from what was sent in exactly that bit. A difference in B alone always makes the genuine packet fail its check. A difference in s usually does, but not always: the last stored bit of S is unused, and a difference in the used bits changes the tag only when the difference matrix applied to the particular X is nonzero. A difference in both can also cancel for a particular X. So a mismatch involving the seed can go unnoticed on some packets.
 4. No bound once A4 fails. A receiver whose ledger is rolled back grants fresh attempts; Q is then unbounded by R.
 5. No sender non-repudiation and no third-party verifiability: both endpoints hold the same keys.
 6. No forward secrecy: the spec retains used pads on disk, so later theft of either vault decrypts all recorded traffic for that epoch.
@@ -240,7 +240,7 @@ So the views agree at every step before F, and F happens in both worlds or in ne
 | A4 (attempt cap durable) | Claims 6 and 8 lose their numeric bound |
 | A5 (honest endpoints, clean provisioning) | Everything |
 | A6 (schedule, crashes and visible behavior independent of plaintext and secrets) | Claim 1 holds for contents but the schedule itself leaks; Claim 8 does not apply |
-| A8 (identical vault copies) | Pad mismatch: wrong plaintext accepted as authentic. Mask mismatch: slot unusable. Seed mismatch: slot usually unusable, occasionally unnoticed. Claim 5's step 2 also uses A8 (the genuine packet always passes) |
+| A8 (identical vault copies) | Pad mismatch: wrong plaintext accepted as authentic. Mask mismatch alone: slot unusable. Any mismatch involving the seed: slot usually unusable, occasionally unnoticed. Claim 5's step 2 also uses A8 (the genuine packet always passes) |
 
 ## 6. Possible reduction in key cost (not adopted)
 
