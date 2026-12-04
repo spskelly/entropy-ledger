@@ -1,6 +1,6 @@
 # Entropy Ledger: Implementation Plan
 
-**Applies to:** SPECIFICATION.md v0.2-draft | **Status:** proposal, nothing started | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md
+**Applies to:** SPECIFICATION.md v0.2-draft | **Status:** proposal, nothing started. Supporting document: on any conflict SPECIFICATION.md governs | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md; 2026-12-04 after THIRD_REVIEW.md (Phase 0 status, Phase 1 entry and items 1 to 3)
 
 This plan covers how the phases in spec section 13 would be carried out. No phase after 0 has begun and no application code exists. Each phase has an entry condition; a phase does not start until the owner confirms its entry condition is met.
 
@@ -28,25 +28,26 @@ This plan covers how the phases in spec section 13 would be carried out. No phas
 
 **Done:** THREAT_MODEL.md, SECURITY_ARGUMENT.md, REVIEW_FINDINGS.md, DECISION_LOG.md, this plan.
 
-**Remaining**
+**Completed 2026-12-01:** owner rulings on D-03, D-05, D-07, D-13, D-14, D-15, D-16, D-18, D-20, D-21; SPECIFICATION.md v0.2-draft with the accepted amendments (commit 303cd09); document locations reconciled (D-18); outside review ruled on (D-20: two AI reviews do not satisfy the Phase 0 exit; TEST-only modeling may proceed under that exception).
 
-1. Owner rules on the open decisions (REVIEW_FINDINGS section 6).
-2. Apply accepted amendments to produce SPECIFICATION.md v0.2; record each ruling in DECISION_LOG.md.
-3. Reconcile document locations with spec section 10 (D-18).
-4. Decide on outside review (D-20).
+**Remaining (as of 2026-12-04, after THIRD_REVIEW.md)**
 
-**Exit:** v0.2 committed; no High finding open without either an accepted amendment or a withdrawn claim.
+1. Owner rules on D-22, D-23, D-24 and D-25, and confirms D-17.
+2. Apply the accepted amendments AM-19 to AM-30 to produce SPECIFICATION.md v0.3-draft; record each ruling in DECISION_LOG.md.
+3. Review by a human cryptographer of the construction, the bound and SECURITY_ARGUMENT Claims 5, 6 and 8. Required for the Phase 0 exit and before any RESEARCH claim; not required for TEST-only modeling (D-20).
+
+**Exit:** the specification's Phase 0 condition (section 13). Not met.
 
 ## Phase 1: formal model and negative controls
 
-**Entry:** Phase 0 exit; D-14 decided, and the model's assumptions, transition semantics and failure oracles agreed. The final value of R is not needed: the model is parameterized and checked at R = 1..2.
+**Entry:** either the Phase 0 exit, or the D-20 exception (TEST-only modeling, no secrets) together with the owner's explicit go-ahead. In both cases: D-14 decided (done), and the model's assumptions, transition semantics and failure oracles agreed. As of 2026-12-04 the last condition is not met; THIRD_REVIEW.md section 5 lists what closes it (rulings D-22, D-24, D-25 and a v0.3-draft specification). The final value of R is not needed: the model is parameterized and checked at R = 1..2.
 
-**Work**
+**Work** (items 2a, 3 and 4 below still follow spec v0.2 section 9 and will change with amendments AM-22 to AM-24, AM-27 and AM-29 once those are in the specification)
 
-1. `formal/Protocol.tla`: variables and actions per spec section 9, plus the additions in AM-12: uncertain commit outcome, epoch import and retirement, the final-attempt rule expressed on durable state, and the sender as a monotonic cursor (AM-18).
-2. Safety properties S1 to S9 as invariants. Add: at most one distinct wire value per slot ever on the network (follows from S1 and S2, checked directly); a terminal receive slot is never verified again.
+1. `formal/Protocol.tla`: variables and actions per spec section 9, plus the additions in AM-12: uncertain commit outcome, epoch import and retirement, and the final-attempt rule expressed on durable state. The sender may be modeled as a monotonic cursor if convenient; spec v0.2 section 7.1 permits that representation and does not require it, and the model does not make it mandatory for the implementation.
+2. Safety properties S1 to S9 as invariants. Add: at most one distinct wire value per slot is ever emitted by the legitimate sender, in original transmission or retry (follows from S1 and S2, checked directly; values injected or modified by the adversary stay in the network model and are not covered by this property); a terminal receive slot is never verified again.
 2a. Ghost histories that no rollback action rewinds: every acceptance event and every MAC check, alongside the spec's existing history of seals. Properties over them: at most one lifetime acceptance per packet; at most R lifetime checks per slot; attempt counters never decrease. These are verification instruments only, not a proposed anti-rollback mechanism.
-3. Conditional liveness with the retry rule chosen under AM-16.
+3. Conditional liveness under the premise stated in the specification. (This item used to say "with the retry rule chosen under AM-16"; AM-16 chose no retry rule. The premise in v0.2 does not account for attempts consumed by crashes and is to be replaced by AM-22.)
 4. Negative-control models, each in its own configuration and each expected to fail a named property:
 
 | Variant | Expected violation |

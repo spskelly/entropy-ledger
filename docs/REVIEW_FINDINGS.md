@@ -285,7 +285,7 @@ Python's sqlite3 module by default opens and commits transactions implicitly acc
 
 **Disposition (2026-12-01):** after the owner's rulings, all rows below are applied in SPECIFICATION.md v0.2-draft except AM-08 (held, D-21) and AM-10 (optional, not ruled on). SPECIFICATION.md section 16 lists where each one landed.
 
-For review. None has been applied to SPECIFICATION.md.
+(Historical, superseded by the disposition above: when this table was first written it was headed "For review. None has been applied to SPECIFICATION.md.") Amendments AM-19 to AM-30, raised by the third review, are in THIRD_REVIEW.md section 3.
 
 | ID | Section | Change | From |
 |---|---|---|---|
@@ -360,9 +360,9 @@ Python: the `autocommit` connection attribute was added in 3.12, and the default
 - The proofs in SECURITY_ARGUMENT.md are this reviewer's own and were not compared line by line with a published proof.
 - The behavior of process-kill tests with respect to operating system write-back (F-03) is standard operating system behavior and was not separately sourced.
 
-## 6. Unresolved decisions
+## 6. Decisions raised by this review (all ruled 2026-12-01)
 
-These need the owner. Full entries are in DECISION_LOG.md.
+Historical. This section was headed "Unresolved decisions". The owner ruled on every row on 2026-12-01, as recommended; the rulings are in DECISION_LOG.md. The decisions open as of 2026-12-04 are D-22 to D-25 (THIRD_REVIEW.md section 8).
 
 | ID | Question | Reviewer recommendation |
 |---|---|---|
@@ -377,6 +377,8 @@ These need the owner. Full entries are in DECISION_LOG.md.
 | D-20 | Does this review satisfy the Phase 0 exit condition? | No; see below |
 
 ## 7. Phase 0 gate assessment
+
+Historical: this is the assessment as of the first review, before the owner's rulings and before v0.2. Items 1 to 3 below and the "suggested path" have since been carried out. The assessment that Phase 0 is not passed still stands, for reasons 4 and 5. The current gate assessment is THIRD_REVIEW.md section 5.
 
 **Exit condition (spec section 13):** independent review of construction, attack bound, assumptions and wire layout.
 
