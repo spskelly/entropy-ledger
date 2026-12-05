@@ -1,10 +1,10 @@
 # Entropy Ledger: Security Argument
 
-**Applies to:** SPECIFICATION.md v0.2-draft (written against v0.1; v0.2 changed no cryptographic definition) | **Status:** Phase 0 review draft, not audited. Supporting document: on any conflict SPECIFICATION.md governs | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md (Claims 6 and 8, assumptions A6 to A8); 2026-12-04 after THIRD_REVIEW.md (section 1.1 added; Claims 1, 4, 5, 6, 7 and 8; assumption A3; section 4 item 3a)
+**Applies to:** SPECIFICATION.md v0.3-draft (v0.2 and v0.3 changed no cryptographic definition) | **Status:** Phase 0 review draft, not audited by a human cryptographer. Supporting document: on any conflict `SPECIFICATION.md` governs (D-25) | **Date:** 2026-12-01 | **Revised:** 2026-12-01 after SECOND_REVIEW.md; 2026-12-04 after THIRD_REVIEW.md; 2026-12-05 after FOURTH_REVIEW.md (AM-31, AM-32: A5 and S2 explicit; Claims 5, 6, 7 and 8 tightened)
 
-This document restates the cryptographic claims of the specification as numbered claims, each with its assumptions and a proof or a proof sketch, and says plainly what is not proved. It was derived independently from the specification text rather than copied from section 5.3. Where the two disagree, REVIEW_FINDINGS.md and THIRD_REVIEW.md record the difference.
+This document restates the cryptographic claims of the specification as numbered claims, each with its assumptions and a proof or a proof sketch, and says plainly what is not proved. It was derived independently from the specification text rather than copied from section 5.3. Where historical drafts disagreed, `REVIEW_FINDINGS.md`, `THIRD_REVIEW.md`, and `FOURTH_REVIEW.md` record the history.
 
-Proof status: every proof below was written and checked by hand by an AI reviewer. Nothing here has been machine-checked. The second review's script (`docs/review_checks.ps1`) enumerates Claims 2 and 3 for n = 3, t = 2 only; it was not run as part of this revision. The exhaustive small-parameter check planned as spec test C02 remains the first mechanical confirmation owned by the project. The proofs of Claims 5 and 8 were rewritten on 2026-12-04 after the third review found a defect in the first and gaps in the second. Neither rewrite has been reviewed by anyone. Claim 8 is not adopted by the specification (amendment AM-08, decision D-21).
+Proof status: every proof below was written and checked by hand by AI reviewers. Nothing here has been machine-checked. The second review's script (`docs/review_checks.ps1`) enumerates Claims 2 and 3 for n = 3, t = 2 only. The exhaustive small-parameter check planned as spec test C02 remains the first mechanical confirmation owned by the project. The 2026-12-04 rewrites of Claims 5 and 8 were independently audited by the fourth AI review (`FOURTH_REVIEW.md`), which confirmed their core structure and applied four formal tightenings (AM-31, AM-32). Claim 8 remains unadopted by the specification until reviewed by a qualified human cryptographer (AM-08, D-21).
 
 ## 1. Notation
 
@@ -46,10 +46,10 @@ Each claim lists which of these it uses. None of them is established by this doc
 |---|---|---|
 | A1 | All vault bits are uniform and mutually independent, and independent of everything else the adversary sees (ideal case, delta = 0). | Physical, unverifiable by testing |
 | A2 | The adversary learns nothing about vault contents except through packets on the wire and the accept/reject outcome of MAC checks. In particular no timing, power, memory or storage leakage of P, s or B. | Implementation and platform |
-| A3 | At most one distinct packet is ever constructed for a given (epoch, direction, slot). This is spec property S1. It rests on two things: the durable ledger never losing a committed burn, and the slot's secrets being read for construction at most once per burn (THIRD_REVIEW TR-06). | Persistence and implementation |
-| A4 | The receiver performs at most R MAC checks per slot over its whole lifetime, and none after a slot is terminal. Rests on the receiver ledger never losing a committed attempt. | Persistence |
+| A3 | At most one distinct packet is ever constructed for a given (epoch, direction, slot) (spec property S1), and no constructed packet is exposed on the wire before its outbox commit (spec property S2). Rests on: the durable ledger never losing a committed burn, one-shot construction authority per burn (D-22), and emit-after-commit ordering (FOURTH_REVIEW FR-01). | Persistence and implementation |
+| A4 | The receiver performs at most R MAC checks per slot over its whole lifetime, and none after a slot is terminal. Rests on: the receiver ledger never losing a committed attempt, and one-shot receive-check authority so interrupted reservations are never reclaimed (S5c). | Persistence and implementation |
 | A5 | Endpoints are honest and run the specified code; the provisioning environment is trusted and retains no copy. | Trust |
-| A6 | The traffic schedule (when and how many packets are sent), the timing of crashes and restarts, and all externally visible endpoint behavior are independent of plaintext content and of vault secrets, for as long as F has not occurred. Nothing is assumed, and nothing is claimed, about behavior after F. | Application |
+| A6 | The traffic schedule (when and how many packets are sent), the timing of crashes, I/O errors and restarts, and all externally visible endpoint behavior are independent of plaintext content and of vault secrets, for as long as F has not occurred. Nothing is assumed, and nothing is claimed, about behavior after F. Note: storing variable-length `plaintext` in `inbox` can violate A6 under near-full disk conditions (`SQLITE_FULL` depending on payload length) unless disk headroom is maintained or inbox storage is padded (FOURTH_REVIEW FR-02). | Application and storage |
 | A7 | What the adversary learns from a MAC check is at most one bit: whether it passed. For a genuine packet, anything further that is visible (accepted, already accepted, locked) is a function of the public delivery history only. | Implementation |
 | A8 | Both endpoints hold bit-identical copies of the vault. | Provisioning and storage |
 
@@ -57,7 +57,7 @@ Each claim lists which of these it uses. None of them is established by this doc
 
 ### Claim 1: passive perfect secrecy of packet contents
 
-**Uses:** A1, A2, A3, A6.
+**Uses:** A1, A2, A3, A5, A6.
 
 **Statement.** For any fixed message frame M, the pair (C, tag) is uniformly distributed over 8192 + 128 bits. For a whole conversation: the transcript of ciphertexts and tags has the same distribution, namely uniform, whatever rule is used to choose the message frames, including a rule that looks at earlier ciphertexts.
 
@@ -89,7 +89,7 @@ Each claim lists which of these it uses. None of them is established by this doc
 
 ### Claim 4: one fixed packet against one slot
 
-**Uses:** A1, A2, A3.
+**Uses:** A1, A2, A3, A5.
 
 **Statement.** Fix a slot. Let (X', a') be a packet for that slot chosen by someone who knows nothing about the slot's (s, B) except, possibly, the genuine packet (X, a), and suppose (X', a') is not the genuine packet. Then a MAC check on (X', a') passes with probability at most 2^-128.
 
@@ -105,7 +105,7 @@ Replaying (X, a) unchanged is not a non-genuine check and is not covered by this
 
 ### Claim 5: adaptive multi-attempt bound for one slot
 
-**Uses:** A1, A2, A3, A4, A7, A8.
+**Uses:** A1, A2, A3, A4, A5, A6 (secret-independence of scheduling and crashes), A7, A8.
 
 **Statement.** Fix a slot. Consider an adversary who submits packets to that slot adaptively, choosing each submission after seeing the outcome of the previous ones; who may submit before the sender has sealed the slot, after, or both; who may replay the genuine packet; and who may choose or influence the plaintext. If at most q non-genuine checks can occur on the slot, the probability that any of them passes is at most q / 2^128.
 
@@ -119,7 +119,7 @@ Replaying (X, a) unchanged is not a non-genuine check and is not covered by this
 - answer a non-genuine check: always "fail", by construction;
 - process the genuine packet: its check always passes (A8: the receiver holds the same s and B the sender used), and what is then visible depends on public history only (A7).
 
-Whether a submission is the genuine packet is decided by comparing bytes with (X, a). X = H || (M + P) is a function of W, since M is chosen from the earlier view, which is a function of W. So the only way (s, B) enters the adversary's view is through the tag a. To be safe, hand the adversary the whole genuine packet at the moment it is sealed, even if it has not been transmitted; that can only help the adversary.
+Whether a submission is the genuine packet is decided by comparing bytes with $(X, a)$. $X = H \| (M + P)$ is a function of $W$, since $M$ is chosen from the earlier view, which is a function of $W$. By A3 (including S2: no emission before outbox commit) and A2, an unsealed construction cannot expose $a$. Before seal, there is no genuine packet, so nothing in the counterfactual experiment depends on $(s, B)$. At the moment the slot is sealed, modify the game to hand the adversary the complete genuine packet $(X, a)$ immediately, even if it has not yet been transmitted. This early-gift modification is mathematically required (not merely defensive): without it, an adversarial submission made after seal and before transmission would test `is (X', a') == (X, a)` against an unrevealed $a$, potentially leaking one bit about $a$ into the counterfactual view. Because any real adversary can simulate itself in the early-gift game by ignoring the gift until transmission occurs, upper-bounding $\Pr[F]$ for all early-gift adversaries implies the same bound for all real adversaries. In the early-gift counterfactual experiment, $(s, B)$ enters the adversary's view solely through the tag $a$ at seal time, and the entire view is a function of $W$ before seal and of $(W, a)$ from seal onward.
 
 *Step 3: each E_i has probability at most 2^-t.* The packet (X', a') submitted in the i-th non-genuine check is, by step 2, a function of W if the slot is unsealed at that moment, and a function of (W, a) if it is sealed. In the first case, fix W: the packet is then fixed, B is uniform and independent of W, and Claim 4 (impersonation) gives 2^-t. In the second case, fix W and a: X, X' and a' are then fixed, (X', a') differs from (X, a) because the check is non-genuine, and Claim 4 (substitution) gives at most 2^-t conditional on tag(X) = a. Averaging over W and a keeps the bound.
 
@@ -133,11 +133,11 @@ Whether a submission is the genuine packet is decided by comparing bytes with (X
 
 ### Claim 6: cumulative bound
 
-**Uses:** Claim 5, A1.
+**Uses:** Claim 5, A1, A5.
 
 **Statement.** Over the accounting domain, Pr[F] <= Q / 2^128. With the per-slot cap, Q <= R times the number of receive slots in the domain. For one pair, one epoch: Q <= 2 N R.
 
-**Proof.** The argument of Claim 5 is applied to the whole domain at once. The counterfactual experiment forces every non-genuine check on every slot to fail. Number the non-genuine checks of the counterfactual experiment in the order they occur, 1 to Q at most, and let E_k be the event that the k-th one occurs and would truly pass. The k-th check lands on some slot, which may itself depend on the run. For each slot j, apply steps 2 and 3 of Claim 5 with W taken as everything except slot j's (s, B): "the k-th check is on slot j" and the packet submitted are functions of W, or of W and slot j's genuine tag, so the probability that the k-th check is on slot j and would pass is at most 2^-t times the probability that it is on slot j. Summing over j gives Pr[E_k] <= 2^-t. As in step 1 of Claim 5, F implies that some E_k occurs, and the union bound gives Q * 2^-t.
+**Proof.** Apply the early-gift counterfactual experiment of Claim 5 to every slot in the accounting domain at once: every genuine packet is handed to the adversary at its seal step, genuine packet processing is preserved, and every non-genuine check on every slot is forced to fail. Number the non-genuine checks of this counterfactual experiment in the order they occur, 1 to Q at most, and let E_k be the event that the k-th one occurs and would truly pass. The k-th check lands on some slot, which may itself depend on the run. Fix any slot j and let W_{-j} stand for all randomness except slot j's (s_j, B_j). Until slot j is sealed, nothing in the counterfactual experiment depends on (s_j, B_j); therefore, for fixed W_{-j}, the number of total non-genuine checks before slot j's seal—and hence whether the k-th check occurs before or after slot j is sealed—is determined by W_{-j} alone. Applying Claim 5 steps 2 and 3 conditioned on W_{-j} (when the k-th check is before slot j's seal) or on (W_{-j}, a_j) (when it is after slot j's seal), the indicator "the k-th check occurs and lands on slot j" and the submitted packet are fixed by the conditioned variables, while (s_j, B_j) remains uniform subject at most to tag_j(X_j) = a_j. Thus the probability that the k-th check lands on slot j and would pass is at most 2^-t times the probability that it lands on slot j. Summing over all slots j in the domain gives Pr[E_k] <= 2^-t. As in Claim 5 step 1, F in the real experiment implies that some E_k occurs, and the union bound gives Q * 2^-t.
 
 A1 is used where step 2 treats the other slots' secrets as part of W: transcripts of other slots, and the outcomes of checks on them, tell the adversary nothing about slot j's (s, B) only because the slots' secrets are independent.
 
@@ -161,13 +161,13 @@ A1 is used where step 2 treats the other slots' secrets as part of W: transcript
 **When delta may be computed as a sum.** A provisioning document will want to bound delta by adding up smaller errors. That is valid only under stated conditions. The following are standard facts recalled by the reviewer; they were not re-verified in sources for this revision, and the Phase 5 provisioning document must cite the theorems it uses.
 
 - *Independent vaults.* If the vaults in the domain come from independent sources with independent extractor seeds, the domain's delta is at most the sum of the vaults' deltas. (The distance between two product distributions is at most the sum of the distances of the factors.)
-- *Many blocks extracted from one source with one reused seed.* The per-block extractor errors may be added if all three of these hold: each raw block has its stated min-entropy conditional on every earlier raw block and on the adversary's side information; the extractor is a strong extractor, meaning its output is close to uniform even to someone who knows the seed; and the seed is independent of every raw block. The reasoning replaces one block's output with true uniform bits at a time, starting from the last block.
+- *Many blocks extracted from one source with one reused seed.* The per-block extractor errors may be added if all three of these hold: each raw block $X_k$ has its stated min-entropy (worst-case or average conditional min-entropy) conditional on all earlier raw blocks $(X_1, \dots, X_{k-1})$ and on the adversary's side information $E$; the extractor is a strong extractor, meaning its output is close to uniform even given the seed; and the seed is **jointly independent** of all raw blocks and the adversary's side information $(X_1, \dots, X_m, E)$ (not merely pairwise independent of each block). The hybrid argument replaces one block's output with true uniform bits at a time, starting from the last block.
 - *Correlated blocks with no conditional bound.* No sum is justified. The extractor's guarantee for one block says nothing about how two outputs relate. The extreme case shows why: if the source emits the same raw block twice and the seed is reused, the two outputs are identical. In this protocol that is two slots with the same pad, which is the pad-reuse failure, produced with every per-block figure looking perfect. The third review gives the same point in its plainest form: fill every slot with a copy of one perfectly uniform block. Each slot examined alone is ideal; the vault is useless.
 - *The seed.* If the seed is only close to uniform, its own distance is added once for each independent seed. The provisioning document has to say where a uniform, independent seed comes from without assuming the thing it is trying to produce.
 
 ### Claim 8: secrecy against an active adversary
 
-**Status:** not adopted by the specification (AM-08, D-21). The proof below replaces the 2026-12-01 version, which the third review showed did not define complete runs (THIRD_REVIEW TR-01). The statement and bound are unchanged. The proof is unreviewed. Until it has been checked by a qualified reviewer, the supported statements are Claim 1 (passive secrecy) and Claim 6 (authentication).
+**Status:** not adopted by the specification (AM-08, D-21). The proof below was rewritten on 2026-12-04 (THIRD_REVIEW TR-01) and audited and tightened on 2026-12-05 (FOURTH_REVIEW FR-01, FR-02). It has not been reviewed by a human cryptographer. Until then, the supported statements are Claim 1 (passive secrecy) and Claim 6 (authentication).
 
 **Uses:** A1 to A8, Claim 6.
 
@@ -193,7 +193,7 @@ Showing that each world is close to a common "reject everything" world and then 
 
 So the views agree at every step before F, and F happens in both worlds or in neither, at the same step.
 
-*Step 4: after F.* If F occurs, then in each world separately, draw a fresh uniform pad for every slot whose pad has not yet been defined, and from then on run that world as the honest system from its current state, drawing pads as in step 1. Nothing is assumed about how the two continuations relate. (The unused shared blocks C are simply discarded.)
+*Step 4: after F.* If F occurs, then from that point onward (including decryption of the forged packet that triggered F), discard all unused shared blocks C and run each world separately as the honest system from its current state, drawing a fresh independent uniform pad lazily at the first read of every slot whose pad has not yet been defined. Nothing is assumed about how the two continuations relate.
 
 *Step 5: each world, alone, is a correctly distributed run of the real game.* Look at world b alone and at each pad at the moment it is first read. If that is a sender construction before F, the pad is M_b + C, where C has not been used for anything until this moment (one construction per slot, A3) and is uniform and independent of everything generated so far, while M_b is fixed by what was generated so far. A uniform block added to a value fixed by the past is uniform and independent of the past. If the first read is after F, the pad is freshly drawn. In every case the pad is uniform and independent of the past at first read, and the seeds and masks are uniform and independent throughout. By step 1 that is exactly the distribution of the real game with bit b.
 
@@ -214,7 +214,7 @@ So the views agree at every step before F, and F happens in both worlds or in ne
 
 **Why F matters for secrecy and not only for authenticity.** If a modified ciphertext C + Delta passes the tag check, the receiver decrypts to M + Delta and then reveals, through the format check and through whatever the application does next, a function of M + Delta. Because the adversary chose Delta, this is information about M. This is why F is defined at the tag check and includes a forged packet that is later rejected for format. The claim says nothing about how much is revealed after F; it only bounds the probability that F happens at all.
 
-**Points a reviewer should check.** Step 5's independence argument, in particular that C is untouched before the slot's construction and that nothing before F depends on a pad that has not been read. Step 3's reliance on A6 and A7, which are strong: any visible difference in how the receiving application treats two different messages, before F, falls outside the claim. Whether treating the crash schedule as independent of plaintext and secrets (A6) is justified for the implementation, since a crash that depended on the decrypted frame would be a channel. Whether "locked" and "already accepted" outcomes really are functions of public history alone in the final state machine.
+**Points a reviewer should check.** Step 5's independence argument, in particular that C is untouched before the slot's construction and that nothing before F depends on a pad that has not been read. Step 3's reliance on A6 and A7, which are strong: any visible difference in how the receiving application treats two different messages, before F, falls outside the claim. Whether treating crashes and storage errors as independent of plaintext and secrets (A6) is justified for the implementation—in particular, storing variable-length `plaintext` in `inbox` can cause a near-full disk (`SQLITE_FULL`) to depend on payload length unless disk headroom is guaranteed or inbox rows are fixed-length (FOURTH_REVIEW FR-02). Whether "locked" and "already accepted" outcomes really are functions of public history alone in the final state machine.
 
 ## 4. What is not claimed or not proved
 

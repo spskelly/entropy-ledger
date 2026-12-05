@@ -1,10 +1,10 @@
 # Entropy Ledger: Decision Log
 
-**Started:** 2026-12-01 | **Applies to:** SPECIFICATION.md v0.1-draft and v0.2-draft | **Owner rulings:** 2026-12-01 (D-03, D-05, D-07, D-13, D-14, D-15, D-16, D-18, D-20, D-21) | **Revised:** 2026-12-01 after SECOND_REVIEW.md (D-05, D-07, D-12, D-14, D-15, D-16, D-17, D-20; D-21 added); 2026-12-04 after THIRD_REVIEW.md (D-17 and D-21 annotated; D-22 to D-25 added, all OPEN)
+**Started:** 2026-12-01 | **Applies to:** SPECIFICATION.md v0.3-draft | **Owner rulings:** 2026-12-01 (D-03, D-05, D-07, D-13, D-14, D-15, D-16, D-18, D-20, D-21); 2026-12-05 (D-17, D-22 to D-28, applied in v0.3-draft) | **Revised:** 2026-12-01 after SECOND_REVIEW.md; 2026-12-04 after THIRD_REVIEW.md; 2026-12-05 after FOURTH_REVIEW.md
 
-Every design decision and every tunable value is recorded here with its value, units, the evidence behind it and what would change it. When a decision is reversed or a value retuned, the entry is updated in place and the earlier value and reason are kept.
+Every design decision and every tunable value is recorded here with its value, units, the evidence behind it and what would change it. When a decision is reversed or a value retuned, the entry is updated in place and the earlier value and reason are kept. Supporting document: on any conflict `SPECIFICATION.md` governs (D-25).
 
-Section 14 of the specification says its decisions are "proposed engineering defaults, not user-approved requirements". An entry is approved only where its status says DECIDED with a date. Entries marked "Review: keep" or "Review: change" are reviewer recommendations that the owner has not ruled on, even where the specification already reflects them. (Until 2026-12-04 this paragraph said nothing was approved; ten entries have been DECIDED since 2026-12-01.)
+Section 14 of the specification says its remaining unruled defaults are proposed engineering defaults. An entry is approved where its status says DECIDED with a date. Entries marked "Review: keep" or "Review: change" are reviewer recommendations that the owner has not ruled on separately, even where the specification reflects them.
 
 **Status values**
 
@@ -54,7 +54,7 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 | 256 | 2^-99.1 | 274 kB | 274 GB |
 | 65,536 | 2^-91.1 | 70 MB | 70 TB |
 
-- **What the table leaves out:** receiver work. A larger R permits proportionally more durable reservations and MAC evaluations per targeted slot (1,081,344 matrix entries per attempt in the reference MAC). Per-packet cost is the same at any R; R sets how much work an injector can force before the slot is permanently lost. Receiver throughput is unmeasured.
+- **What the table leaves out:** receiver work. A larger R permits proportionally more durable reservations and MAC evaluations per targeted slot (1,081,344 matrix entries per attempt in the reference MAC). Per-packet cost is the same at any R; R sets how much work an injector can force before the slot is permanently lost. Receiver throughput is unmeasured. In Phase 4 benchmarks, use the pure-Python arbitrary-precision `int.bit_count()` implementation verified bit-for-bit against the direct nested-loop reference (FOURTH_REVIEW FR-14, AM-43) so measurements reflect real durability and MAC cost rather than nested-loop interpreter overhead.
 - **Reviewer recommendation (revised 2026-12-01):** keep 8 as provisional and compare 8 against 256 in Phase 4 on receiver work, reservation latency, lockouts and useful delivery.
 - **Earlier recommendation, withdrawn:** raise to 256 now, on the grounds that the forgery bound barely moves and lockout becomes 32 times more expensive for the attacker. Withdrawn because it weighed attacker bytes only and had no measurement behind it (SECOND_REVIEW SR-08).
 - **Constraint:** any value must keep the D-07 budget satisfied. R = 1 is unsafe for availability because an interrupted genuine receive would lock the slot. A malicious relay can suppress delivery at any R.
@@ -65,8 +65,8 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Reason:** removes per-slot concurrency from the receiver. Throughput is limited by one synchronous commit per attempt (F-17), which is acceptable for a research system.
 
 ### D-08 Python 3.12+ and SQLite
-- **Status:** Review: keep, with conditions
-- **Conditions:** no claim of constant-time execution or memory wiping (already in spec); explicit transaction control with no implicit transactions from the driver (F-21); journal mode and synchronous setting fixed as a pair, WAL with FULL or rollback journal with EXTRA, because FULL alone is not durable in rollback-journal mode per sqlite.org (REVIEW_FINDINGS 5.3), and checked at startup (AM-03); local filesystem only.
+- **Status:** Review: keep, with conditions (updated 2026-12-05 under D-23 and AM-39)
+- **Conditions:** no claim of constant-time execution or memory wiping (already in spec); explicit transaction control with no implicit transactions from the driver (F-21); single write-capable connection per process through a validating factory that sets and reads back `journal_mode` and `synchronous` as a durable pair (WAL with FULL or rollback journal with EXTRA) AND `PRAGMA foreign_keys = ON` (D-23, AM-39); all other connections read-only; OS-level exclusive process lock independent of the SQLite connection; explicit transaction cleanup/reset on commit errors; local filesystem only.
 - **Would change it:** a requirement to make timing claims, which Python cannot support.
 
 ### D-09 No acknowledgements in v1
@@ -83,7 +83,7 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Consequence:** rollback is undetectable; this is a stated limitation, not a mitigated risk.
 
 ### D-12 Sender uses two transactions: burn, then seal
-- **Status:** Review: keep, record rationale. Representing FREE and BURNED as a cursor is optional (AM-18).
+- **Status:** Review: keep, record rationale. Representing FREE and BURNED as a monotonic cursor per `(epoch_id, direction)` is optional (AM-18, AM-34).
 - **Reason to keep:** with burn-first, no-reuse depends only on the burn committing before the secret is read. It does not depend on later steps being ordered correctly.
 - **Cost:** a crash between burn and seal wastes one slot (2112 secret bytes). To be measured in Phase 4.
 - **Alternative rejected:** a single transaction covering allocate, construct and outbox insert. It wastes nothing, but a crash after construction and before commit frees the slot again and the next allocation constructs a second packet under the same secrets. That violates S1, which counts seals never transmitted. It preserves only the weaker property that no two ciphertexts are exposed, and only if emit-after-commit ordering is perfect.
@@ -124,8 +124,8 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Reviewer recommendation:** remove. An undefined type is one more way for sender and receiver to disagree (F-09). This is a scope choice; defining a byte-valued consumer would also be coherent, and neither option is a security blocker.
 
 ### D-17 epoch_id generation
-- **Status:** Review: change (AM-07). **Needs owner confirmation (flagged 2026-12-04):** AM-07 is applied in spec v0.2 section 4, but D-17 is not in the list of owner rulings of 2026-12-01 and no ruling is recorded here. The owner's "all as recommended" may have been meant to cover it; that is the reviewer's reading, not a recorded decision (THIRD_REVIEW TR-10).
-- **Proposal:** 16 bytes from the OS random generator at provisioning; never from vault entropy; unique across all epochs an endpoint has imported, with retired epochs kept as tombstones; import refused on collision.
+- **Status:** DECIDED 2026-12-05 (confirmed; AM-07 in spec v0.2, tightened by AM-33 and AM-37 in v0.3).
+- **Value:** 16 bytes from the OS random generator at provisioning; never from vault entropy; unique across all epochs an endpoint has ever activated or retired, with retired epochs kept as tombstones; import refused on collision with any ACTIVE or RETIRED epoch. Matched `(epoch_id, N, profile)` with complementary roles across a provisioned pair; `1 <= N <= 2^63 - 1`.
 - **Reason, narrowed 2026-12-01:** enforcing the no-reimport rule. Lookup across several peers is a future-scope reason only, since the project is two endpoints (SECOND_REVIEW SR-11).
 
 ### D-18 Location of project documents
@@ -144,48 +144,64 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 - **Facts:** the first version of SECURITY_ARGUMENT Claim 8 stated the bound Q / 2^128 + 2 delta with a proof that supported only twice the first term. A coupling proof for the stated bound has since been written out. It is unreviewed.
 - **Recommendation:** keep the spec's narrower passive-secrecy statement and the authentication bound until Claim 8 has been checked by a qualified reviewer.
 - **Update 2026-12-04 (no change of status; still held):** the third review found that the coupling proof did not define complete runs: a forged packet could pass on a slot the sender had not used, where the proof had defined no pad, and nothing was said about how the runs continue after the first forgery (THIRD_REVIEW TR-01). The proof was rewritten as a coupling shared only up to the bad event, with pads drawn at first read. The same review found a defect in the proof of Claim 5 (genuine replays were treated as forgery attempts; TR-02), which Claim 8 depends on through Claim 6; that proof was rewritten too. The statement and the bound are unchanged in both. Both rewrites are unreviewed. Two successive versions of this proof have now been found wanting by a later reviewer, which is a reason to hold, not to adopt.
+- **Update 2026-12-05 (still held):** the fourth adversarial review (`FOURTH_REVIEW.md`) audited the rewritten Claims 5, 6 and 8 proofs. Their core mathematical arguments hold once S2/A5 and four formal tightenings (FR-01, FR-02, applied in AM-31, AM-32) are added. Claim 8 remains unadopted until reviewed by a qualified human cryptographer.
 - **Would change it:** review of SECURITY_ARGUMENT Claims 5, 6 and 8 by a qualified human reviewer.
 
 ### D-22 How is "one construction per slot" enforced inside one process?
-- **Status:** OPEN (raised 2026-12-04, THIRD_REVIEW TR-06). Gates Phase 1.
-- **Problem:** spec 7.1 step 3 says only the live allocating operation may construct, once. The only enforceable check is step 4's process-start token on the seal, which every operation in the process shares. Nothing mechanical stops a second operation, or a retry by the same operation after a failed or uncertain seal, from reading the slot's secrets again and producing a second, different packet. That is pad reuse without any crash or rollback. Also, S1 is worded over seals, while the event that matters (and the one D-12 reasons about) is construction.
-- **Options:**
-  - (a) In-memory one-shot construction authority, plus a per-allocation operation identifier. The burn commit hands the allocating operation a capability for that slot. It is never persisted, logged or passed on; it is consumed before the first secret byte is read; nothing can renew it. The burn transaction also writes a fresh operation identifier into the slot's row, and the seal transaction checks it together with BURNED and the process token, so the durable seal precondition is per operation, not per process. Process ownership (the token), construction authority and permission to seal already-constructed bytes are three separate things. S1 is restated over construction events. One more column; no extra commit.
-  - (a') As (a) without the operation identifier. This was the reviewer's first proposal, before the third reviewer's full text was available. The capability alone prevents a second construction; it does not make the seal refuse the wrong operation.
-  - (b) A durable CONSTRUCTING state between BURNED and SEALED, committed before secrets are read. One more synchronous commit per send. Adds nothing against a crash (a crash already abandons the slot) and nothing against in-process misuse that (a) does not also give.
-  - (c) Leave as is and rely on code review.
-- **Reviewer recommendation:** (a). The third reviewer's list includes both parts and notes the proposal is a conservative choice to be evaluated, not accepted automatically.
-- **Cost of (a):** none in commits or entropy. One more thing the Phase 1 model must represent (the live-operation variable already exists) and one test row (R20).
-- **Affects:** spec 7.1, 9 (S1), 11; SECURITY_ARGUMENT A3.
+- **Status:** DECIDED 2026-12-05 (owner: adopt option (a), applied in spec v0.3 via AM-24 and AM-37).
+- **Problem:** spec 7.1 step 3 says only the live allocating operation may construct, once. The only enforceable check in v0.2 was step 4's process-start token on the seal, which every operation in the process shares. Nothing mechanical stopped a second operation, or a retry by the same operation after a failed or uncertain seal, from reading the slot's secrets again and producing a second, different packet.
+- **Adopted design (option a, tightened by AM-37):**
+  - In-memory one-shot construction authority, plus a per-allocation operation identifier (`op_id`). The burn commit hands the allocating operation a capability for that slot. It is never persisted, logged, passed on, or minted from durable state (including after an uncertain burn or recovery); it is consumed before the first secret byte is read; nothing can renew it.
+  - The burn transaction also writes a fresh `op_id` into the slot's row, and the seal transaction checks `BURNED`, `process_token`, `op_id`, and `epoch.status == ACTIVE` atomically.
+  - On a definitely-failed seal commit, in-memory wire bytes are discarded and the slot is abandoned without retry.
+  - S1 is restated over construction events. On the receiver side, `S5c` uses the dual one-shot receive-check authority bound to a live reservation so interrupted attempts are never reclaimed (AM-41).
+- **Alternatives rejected:** (a') capability without `op_id`; (b) durable CONSTRUCTING state (extra synchronous commit for no additional safety); (c) rely on code review alone.
+- **Affects:** spec 7.1, 9 (S1, S5c), 11 (R20); SECURITY_ARGUMENT A3.
 
 ### D-23 Durability settings on SQLite connections
-- **Status:** OPEN (raised 2026-12-04, THIRD_REVIEW TR-07). Gates Phase 3; may be ruled earlier.
-- **Problem:** spec section 7 checks journal mode and the synchronous setting "at startup". The synchronous setting is believed to belong to each connection and not to the database file (recalled from SQLite's behavior; not re-read at sqlite.org on 2026-12-04; the Phase 3 test R21 will confirm or refute it). If so, a second connection opened later with default settings can acknowledge a commit that was not flushed, and the startup check would not notice.
-- **Options:**
-  - (a) Exactly one write-capable connection per process, created by one factory that sets both settings, reads them back and refuses to proceed on mismatch. Every other connection is opened read-only.
-  - (b) Any number of write-capable connections, each one set and read back by the same factory.
-- **Reviewer recommendation:** (a). It fits what is already decided (one live process per ledger, one receiver worker D-06, serialized allocation), and leaves one place to verify. (b) is correct too but puts the safety property on every future call site.
+- **Status:** DECIDED 2026-12-05 (owner: adopt option (a), applied in spec v0.3 via AM-25 and AM-39).
+- **Problem:** SQLite's `synchronous` and `foreign_keys` pragmas belong to each connection rather than the database file. A check made once at startup on one connection does not protect a second connection opened later with default settings.
+- **Adopted design (option a, tightened by AM-39):**
+  - Exactly one write-capable SQLite connection per process, created by one factory that sets and reads back `journal_mode`, `synchronous` (as a required durable pair), and `PRAGMA foreign_keys = ON`, refusing to run on any mismatch. Every other connection is opened read-only.
+  - Exclusive process ownership (R14) is enforced by an OS-level lock independent of the SQLite connection so connection close/reopen after uncertain commits never drops process exclusivity.
+  - R06 covers in-process concurrent send callers serialized onto the single write connection; R15 is a low-level raw-connection SQLite transaction test bypassing the factory.
+- **Alternative rejected:** (b) multiple write-capable connections validated at every call site.
 - **Would change it:** a measured need for concurrent writers, which nothing in v1 has.
-- **Affects:** spec 7, 11 (R14, R15, new R21); D-08 conditions; plan Phase 3.
+- **Affects:** spec 7, 11 (R06, R10, R14, R15, R21); D-08 conditions; plan Phase 3.
 
 ### D-24 When does epoch retirement take effect, and what may in-flight work do?
-- **Status:** OPEN (raised 2026-12-04, THIRD_REVIEW TR-09). Gates Phase 1.
-- **Problem:** the spec says retirement is local and irreversible and must be modeled, including at the receiver while the sender is live. It does not define the instant of effect, what a send that burned before retirement does at its seal, what a receive that reserved before retirement does when its check passes, whether packets already in the outbox are still transmitted, or what the tombstone is.
-- **Safety note:** none of the options below can cause slot reuse; retirement never frees a slot. The choice is about simplicity of the model and what "retired" means to the user.
-- **Options:**
-  - (a) Serialized, then inert. Retirement is one durable transaction setting the epoch's status; that commit is the instant of effect. It is serialized against local operations on the epoch: it may commit only when no send is between its burn and its seal and no receive is between its reservation and its outcome. From the commit on the endpoint does nothing for that epoch: no burn, construction, seal, transmission (including of packets already in the outbox), reservation, MAC check or acceptance. Every state-changing transaction still re-checks the status inside the transaction. The retained epoch row with status RETIRED is the tombstone; no slot state is deleted. Property obtained: after the retirement commit the epoch's secrets are never read again.
-  - (b) Inert after commit, no serialization. As (a), but retirement may commit at any moment; work in flight may finish computing and its result is discarded (a constructed packet is never sealed or sent; a reserved attempt stays consumed). Simpler to state and never waits. Weaker: a construction or MAC check can read the epoch's secrets after the retirement commit.
-  - (c) As (a) or (b), but packets already committed to the outbox may still be retransmitted. They use no new secret. This makes "retired" mean "no new messages" instead of "silent".
-- **Reviewer recommendation:** (a). **Changed 2026-12-04:** the first recommendation was (b), on the grounds of one rule and no waiting. The third reviewer's full text recommends serializing so that committed retirement prevents any later construction, verification or acceptance. That property is strictly stronger than what (b) gives, it is what a later erasure-at-retirement design would need, and the waiting cost is small in v1: one process, one receive worker and serialized allocation mean retirement waits for at most one operation, and a crash clears all work in flight. The third reviewer flags this as a conservative choice to be evaluated.
-- **Cost of (a), to be stated in the spec:** retirement can wait on one operation; a hung operation delays it until the process is restarted. A message sealed just before retirement may never be sent. Because the endpoints retire independently, a live sender can go on spending slots that a retired receiver discards.
-- **Affects:** spec 6, 7.1, 7.2, 9, 11 (R09, new R18 and R22).
+- **Status:** DECIDED 2026-12-05 (owner: adopt option (a), applied in spec v0.3 via AM-27 and AM-36).
+- **Problem:** v0.2 required local, irreversible retirement without defining its linearization point, handling of in-flight send/receive/outbox work, or tombstone semantics.
+- **Adopted design (option a, tightened by AM-36):**
+  - Retirement is one durable transaction setting the epoch's status to `RETIRED`; that commit is the instant of effect and writes the tombstone (retained epoch row; no slot state deleted).
+  - Serialized against **in-memory live operations** on the epoch: it may commit only when no live send is between burn and seal, no live receive is between reservation and outcome, and no new outbox dispatch is being initiated for that epoch. Serialization MUST NOT wait on durable `BURNED` or `OPEN` rows (which include abandoned/interrupted slots).
+  - From the commit on, the endpoint performs no action for that epoch: no burn, construction, seal, new outbox transmission initiation, reservation, MAC check, or acceptance; every state-changing transaction also re-checks `epoch.status == ACTIVE` inside the transaction. Copies already handed to the transport or on the network before retirement are outside local control.
+- **Alternatives rejected:** (b) inert after commit without serialization (allows secret reads after retirement commit); (c) continuing outbox retries after retirement.
+- **Cost:** retirement can wait on at most one in-flight operation; a message sealed just before retirement may never be sent; independent local retirement lets a live sender keep spending slots that a retired receiver discards.
+- **Affects:** spec 6, 7.1, 7.2, 9, 11 (R09, R18, R22).
 
 ### D-25 Which document governs when they disagree?
-- **Status:** OPEN (raised 2026-12-04, THIRD_REVIEW TR-10). Gates Phase 1 (the model has to be checked against one text).
-- **Problem:** six documents carry requirement-like statements, and several contradicted spec v0.2 (for example the threat model's SHOULD where the spec says MUST NOT). No document says which governs.
-- **Reviewer recommendation:** SPECIFICATION.md at its current version is the only normative document. THREAT_MODEL and SECURITY_ARGUMENT explain and justify it. DECISION_LOG is the record of rulings and tunable values. IMPLEMENTATION_PLAN says how the work is done. The review documents are historical. A MUST or SHOULD in a supporting document has no force unless the specification says the same; on conflict the specification governs and the supporting document is corrected in the same change.
-- **Alternative:** make SECURITY_ARGUMENT normative for the wording of claims. Not recommended: it would create two normative texts for section 5.3.
-- **Note:** the stale statements found on 2026-12-04 were corrected in the supporting documents without waiting for this ruling, since each was simply no longer true. The rule itself is not yet in the specification.
+- **Status:** DECIDED 2026-12-05 (owner: adopt as recommended, applied in spec v0.3 via AM-28).
+- **Rule:** `SPECIFICATION.md` at its current version is the sole normative document. `THREAT_MODEL.md` and `SECURITY_ARGUMENT.md` explain and justify it. `DECISION_LOG.md` records rulings and tunables. `IMPLEMENTATION_PLAN.md` describes execution. Review documents (`REVIEW_FINDINGS.md`, `SECOND_REVIEW.md`, `SECOND_REVIEW_FOLLOWUP.md`, `THIRD_REVIEW.md`, `FOURTH_REVIEW.md`) are historical records. A MUST or SHOULD in a supporting document has no independent force; on conflict `SPECIFICATION.md` governs and the supporting document is corrected.
+- **Affects:** spec 1 and all supporting documents.
+
+### D-26 Local endpoint role binding
+- **Status:** DECIDED 2026-12-05 (raised in FOURTH_REVIEW FR-03; applied in spec v0.3 via AM-33).
+- **Problem:** v0.2 required rejecting "role mismatch" at import without defining a local reference role independent of the imported package. Delivering the same role package (e.g., `alice`) to both endpoints would initialize both as role `A`, causing silent pad reuse on every slot.
+- **Rule:** An endpoint's local role (`A` or `B`) is declared explicitly at endpoint initialization (e.g., `el init --role alice|bob ...`), persisted immutably in endpoint metadata independent of any single epoch, and verified (`package.role == endpoint.local_role`) on every epoch import, including the first. Provisioned packages for an epoch MUST share `(epoch_id, N, profile)` and have complementary roles (`A` and `B`).
+- **Affects:** spec 4, 6, 7, 10, 11 (P02).
+
+### D-27 Multi-epoch send selection and ordering
+- **Status:** DECIDED 2026-12-05 (raised in FOURTH_REVIEW FR-04; applied in spec v0.3 via AM-34).
+- **Problem:** Exhausting one send direction while the reverse receive direction still has slots requires two epochs to be `ACTIVE` simultaneously during replenishment. v0.2 defined cursors "per direction" and inbox order "within a direction" without multi-epoch semantics or send-epoch selection.
+- **Rule:** Sender allocation state (including optional monotonic cursors) is tracked per `(epoch_id, direction)`. An endpoint has at most one designated default `send_epoch_id` (explicitly selected/switched by the local operator or overridden per call via `--epoch`), with no silent automatic rollover across active epochs. Receiver accepts any locally `ACTIVE` epoch and presents inbox order per `(epoch_id, direction)` with no cross-epoch total order.
+- **Affects:** spec 6, 7, 7.1, 7.2, 10.
+
+### D-28 Critical surfacing of `REJECTED_AUTHENTICATED_FORMAT`
+- **Status:** DECIDED 2026-12-05 (raised in FOURTH_REVIEW FR-06; applied in spec v0.3 via AM-36).
+- **Problem:** Because sender and receiver share the exact same frame validation function, `REJECTED_AUTHENTICATED_FORMAT` cannot happen under honest operation with matching vaults; it signals a cryptographic forgery (`F`), post-import pad corruption, or peer compromise/bug. v0.2 only required surfacing `LOCKED` and failed-attempt counts.
+- **Rule:** Any transition to `REJECTED_AUTHENTICATED_FORMAT` MUST be surfaced immediately to the local user as a critical security anomaly (distinct from `LOCKED`) with a recommendation to inspect and retire the epoch. The slot becomes terminal with no inbox insertion; epoch retirement remains an explicit local action rather than an implicit side effect so receiver state transitions stay simple and predictable.
+- **Affects:** spec 7.2, 11 (X01).
 
 ## Tunable values at a glance
 
@@ -200,4 +216,4 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 | Secret bytes per slot | 2112 | bytes | 1024 + 1072 + 16 | Derived; depends on D-03 |
 | R | 8 | attempts per slot | D-05 | Yes, provisional; to be measured against 256 |
 | Lifetime Q | no fixed ceiling | non-genuine MAC checks over a stated accounting domain | D-07 (decided 2026-12-01); defined in SECURITY_ARGUMENT 1.1 | Each published bound states its own Q |
-| N | not fixed | slots per direction | 10^6 is the spec's worked example only | Example |
+| N | `1 <= N <= 2^63 - 1` | slots per direction | D-17, AM-37 (`10^6` is the spec's worked example) | Bounded range; per-epoch parameter |
