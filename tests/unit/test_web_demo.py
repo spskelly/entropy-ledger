@@ -40,10 +40,13 @@ def test_demo_end_to_end_honest_ux_gaps_attacks_and_research_refusal() -> None:
     try:
         base = srv.base_url
 
-        # 1. HTML loads and clearly advertises TEST profile
+        # 1. HTML loads with TEST profile banner, plain-English explainer, and 7-step walkthrough
         code, html = _get(f"{base}/")
         assert code == 200
         assert "TEST PROFILE" in html
+        assert "What you're looking at" in html
+        assert "Step 1 of 7" in html
+        assert "Live Public State-Machine Event Feed" in html
 
         # 2. Initial state shows TEST profile and research_enabled=False
         code, state_txt = _get(f"{base}/api/state")
@@ -94,11 +97,22 @@ def test_demo_end_to_end_honest_ux_gaps_attacks_and_research_refusal() -> None:
         snap = json.loads(_get(f"{base}/api/state")[1])
         assert snap["bob"]["status"]["critical_anomaly_count"] == 1
 
-        # 6. Multi-epoch provisioning, switching, and retiring
+        # 6. Multi-epoch provisioning, switching, retiring, live trace events, and sandbox reset
         code, new_ep = _post_json(f"{base}/api/provision", {"slots": 4, "profile": "TEST"})
         assert code == 200
         e2 = new_ep["epoch_id_hex"]
         assert _post_json(f"{base}/api/epoch/use", {"who": "alice", "epoch_hex": e2})[0] == 200
         assert _post_json(f"{base}/api/epoch/retire", {"who": "alice", "epoch_hex": e1})[0] == 200
+
+        snap_after = json.loads(_get(f"{base}/api/state")[1])
+        kinds = {ev["kind"] for ev in snap_after["trace_events"]}
+        assert {"SENDER_BURN", "SENDER_CONSTRUCT", "SENDER_SEAL", "RX_ACCEPT", "RETIRE_EPOCH"}.issubset(kinds)
+
+        # Reset returns clean fresh 8-slot Epoch 1 with zero anomalies
+        code, rst = _post_json(f"{base}/api/reset", {})
+        assert code == 200 and rst["reset"] is True
+        snap_reset = json.loads(_get(f"{base}/api/state")[1])
+        assert snap_reset["bob"]["status"]["critical_anomaly_count"] == 0
+        assert len(snap_reset["alice"]["status"]["epochs"]) == 1
     finally:
         srv.stop()
