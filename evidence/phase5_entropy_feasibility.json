@@ -1,0 +1,42 @@
+{
+  "extractor": "Seeded binary Toeplitz strong extractor (Leftover Hash Lemma)",
+  "out_bits_per_block": 256,
+  "raw_bytes_per_block": 117,
+  "assumed_min_entropy_per_raw_bit": 0.5,
+  "raw_to_output_ratio": 3.6562,
+  "seed_bytes_once": 149,
+  "measured_python_extract_mbps": 4.105,
+  "negative_control_identical_blocks_equal": true,
+  "sizing_table": [
+    {
+      "slots_per_dir": 10000,
+      "vault_gb_decimal": 0.0422,
+      "raw_physical_gb_decimal": 0.1544,
+      "extraction_blocks": 1320000,
+      "vault_delta_upper_exp": -86.67,
+      "time_at_1mbps_raw_hours": 0.34,
+      "time_at_10mbps_raw_hours": 0.03,
+      "time_at_100mbps_raw_minutes": 0.21
+    },
+    {
+      "slots_per_dir": 100000,
+      "vault_gb_decimal": 0.4224,
+      "raw_physical_gb_decimal": 1.5444,
+      "extraction_blocks": 13200000,
+      "vault_delta_upper_exp": -83.35,
+      "time_at_1mbps_raw_hours": 3.43,
+      "time_at_10mbps_raw_hours": 0.34,
+      "time_at_100mbps_raw_minutes": 2.06
+    },
+    {
+      "slots_per_dir": 1000000,
+      "vault_gb_decimal": 4.224,
+      "raw_physical_gb_decimal": 15.444,
+      "extraction_blocks": 132000000,
+      "vault_delta_upper_exp": -80.02,
+      "time_at_1mbps_raw_hours": 34.32,
+      "time_at_10mbps_raw_hours": 3.43,
+      "time_at_100mbps_raw_minutes": 20.59
+    }
+  ]
+}
