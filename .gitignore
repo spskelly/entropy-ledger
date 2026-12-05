@@ -1,3 +1,24 @@
 .claude/
 .tools/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
 formal/states/
+# Secret custody & runtime artifacts (Phase 2 entry rule: never commit)
+private/
+*.vault
+*.vault.tmp
+*.pkg
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.lock
+*.install_id
+*.plaintext.log
+*.secret
