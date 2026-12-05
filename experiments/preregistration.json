@@ -1,0 +1,30 @@
+{
+  "preregistration_date": "2026-12-05",
+  "specification_version": "0.3-draft",
+  "note": "Preregistered Phase 4 scenarios, fixed seeds, independent holdout seeds, and pass criteria (SPECIFICATION.md Section 12). All experiments use synthetic TEST-profile vaults only.",
+  "fixed_seeds": [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010],
+  "holdout_seeds": [9001, 9002, 9003, 9004, 9005],
+  "actions_per_seed": 200,
+  "r_comparison_values": [8, 256],
+  "r_comparison_slots": 40,
+  "scenarios": [
+    {"name": "clean", "drop_prob": 0.0},
+    {"name": "drop_10", "drop_prob": 0.10},
+    {"name": "drop_30", "drop_prob": 0.30},
+    {"name": "drop_60", "drop_prob": 0.60},
+    {"name": "drop_100", "drop_prob": 1.00},
+    {"name": "burst_loss", "burst_enter_prob": 0.15, "burst_exit_prob": 0.35},
+    {"name": "duplication", "dup_prob": 0.40},
+    {"name": "reorder", "reorder_prob": 0.50},
+    {"name": "prolonged_partition", "partition_start": 20, "partition_end": 100},
+    {"name": "targeted_injection", "inject_per_step": 4},
+    {"name": "crash_boundaries", "drop_prob": 0.05},
+    {"name": "concurrent_allocation", "drop_prob": 0.10, "dup_prob": 0.20}
+  ],
+  "pass_criteria": {
+    "max_invariant_violations": 0,
+    "require_zero_pad_reuse": true,
+    "require_zero_duplicate_inbox": true,
+    "require_zero_secret_derived_output": true
+  }
+}
