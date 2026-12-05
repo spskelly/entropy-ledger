@@ -45,7 +45,7 @@ class FaultInjectingStorageLayer:
         """Persist current live directory tree to stable storage (modeling completed fsync)."""
         if self._stable_dir.exists():
             shutil.rmtree(self._stable_dir)
-        shutil.copytree(self._live_dir, self._stable_dir)
+        shutil.copytree(self._live_dir, self._stable_dir, ignore=shutil.ignore_patterns("*.lock"))
         self.flush_count += 1
 
     def flush_sqlite_if_durable(self, conn: sqlite3.Connection, ledger_subdir: str) -> bool:

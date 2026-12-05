@@ -54,7 +54,10 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 | 256 | 2^-99.1 | 274 kB | 274 GB |
 | 65,536 | 2^-91.1 | 70 MB | 70 TB |
 
-- **What the table leaves out:** receiver work. A larger R permits proportionally more durable reservations and MAC evaluations per targeted slot (1,081,344 matrix entries per attempt in the reference MAC). Per-packet cost is the same at any R; R sets how much work an injector can force before the slot is permanently lost. Receiver throughput is unmeasured. In Phase 4 benchmarks, use the pure-Python arbitrary-precision `int.bit_count()` implementation verified bit-for-bit against the direct nested-loop reference (FOURTH_REVIEW FR-14, AM-43) so measurements reflect real durability and MAC cost rather than nested-loop interpreter overhead.
+- **What the table leaves out:** receiver work. A larger R permits proportionally more durable reservations and MAC evaluations per targeted slot (1,081,344 matrix entries per attempt in the reference MAC). Per-packet cost is the same at any R; R sets how much work an injector can force before the slot is permanently lost. In Phase 4 benchmarks (`evidence/PHASE4_REPORT.md`, using `int.bit_count()` Toeplitz + SQLite WAL+FULL on Windows 10 / Python 3.12.9 / SQLite 3.47.1):
+  - Against a 200-packet spray (10 junk packets × 20 upcoming slots), `R = 8` took **360.16 ms** total (**19.44 ms** to lock 1 slot), locked **20/20 slots**, and delivered **0/20** useful messages.
+  - Against the same 200-packet spray, `R = 256` took **534.63 ms** total (~2.67 ms per durable check; **569.05 ms** to lock 1 slot completely), locked **0/20 slots**, and delivered **20/20** useful messages.
+  - `R = 8` remains the v1 baseline pending owner ruling to raise to `R = 256` (which moves the 1M-slot bound from `2^-104.1` to `2^-99.1` while eliminating low-volume slot-lockout DoS at modest per-check cost).
 - **Reviewer recommendation (revised 2026-12-01):** keep 8 as provisional and compare 8 against 256 in Phase 4 on receiver work, reservation latency, lockouts and useful delivery.
 - **Earlier recommendation, withdrawn:** raise to 256 now, on the grounds that the forgery bound barely moves and lockout becomes 32 times more expensive for the attacker. Withdrawn because it weighed attacker bytes only and had no measurement behind it (SECOND_REVIEW SR-08).
 - **Constraint:** any value must keep the D-07 budget satisfied. R = 1 is unsafe for availability because an interrupted genuine receive would lock the slot. A malicious relay can suppress delivery at any R.
@@ -85,7 +88,7 @@ Finding and amendment IDs refer to REVIEW_FINDINGS.md.
 ### D-12 Sender uses two transactions: burn, then seal
 - **Status:** Review: keep, record rationale. Representing FREE and BURNED as a monotonic cursor per `(epoch_id, direction)` is optional (AM-18, AM-34).
 - **Reason to keep:** with burn-first, no-reuse depends only on the burn committing before the secret is read. It does not depend on later steps being ordered correctly.
-- **Cost:** a crash between burn and seal wastes one slot (2112 secret bytes). To be measured in Phase 4.
+- **Cost:** a crash between burn and seal wastes one slot (2112 secret bytes). Measured in Phase 4 (`evidence/PHASE4_REPORT.md`, `crash_boundaries` scenario, 15% burn-before-seal crash rate over 15 seeds): 503 abandoned slots out of 1,389 burned (36.2% of burned slots wasted under heavy crash injection), raising median secret cost per accepted 100-byte payload byte from 21.12 to 33.72 bytes/byte with zero slot reuse.
 - **Alternative rejected:** a single transaction covering allocate, construct and outbox insert. It wastes nothing, but a crash after construction and before commit frees the slot again and the next allocation constructs a second packet under the same secrets. That violates S1, which counts seals never transmitted. It preserves only the weaker property that no two ciphertexts are exposed, and only if emit-after-commit ordering is perfect.
 - **Correction (2026-12-01):** the first version of this entry called the alternative "equally safe under the stated model". That was wrong with respect to S1 (SECOND_REVIEW SR-04).
 

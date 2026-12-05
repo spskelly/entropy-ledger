@@ -1,0 +1,180 @@
+{
+  "preregistration_sha256": "c2343b9a366bbca07ef0c86a2a316c60350c1dda3084070fad268ef1bddc9f99",
+  "environment": {
+    "python": "3.12.9",
+    "sqlite": "3.47.1",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "total_runs": 180,
+  "total_invariant_violations": 0,
+  "summary_by_scenario": [
+    {
+      "scenario": "clean",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1389,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 21.12,
+      "median_send_p50_ms": 2.447,
+      "median_recv_p50_ms": 0.027
+    },
+    {
+      "scenario": "drop_10",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1324,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 22.02,
+      "median_send_p50_ms": 2.432,
+      "median_recv_p50_ms": 0.589
+    },
+    {
+      "scenario": "drop_30",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1178,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 24.69,
+      "median_send_p50_ms": 2.411,
+      "median_recv_p50_ms": 1.053
+    },
+    {
+      "scenario": "drop_60",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 850,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 33.94,
+      "median_send_p50_ms": 2.416,
+      "median_recv_p50_ms": 1.688
+    },
+    {
+      "scenario": "drop_100",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 0,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": null,
+      "median_send_p50_ms": 2.402,
+      "median_recv_p50_ms": 0.0
+    },
+    {
+      "scenario": "burst_loss",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1106,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 26.63,
+      "median_send_p50_ms": 2.416,
+      "median_recv_p50_ms": 0.616
+    },
+    {
+      "scenario": "duplication",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1389,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 21.12,
+      "median_send_p50_ms": 2.452,
+      "median_recv_p50_ms": 0.024
+    },
+    {
+      "scenario": "reorder",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 1389,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 21.12,
+      "median_send_p50_ms": 2.436,
+      "median_recv_p50_ms": 0.029
+    },
+    {
+      "scenario": "prolonged_partition",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 859,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 34.85,
+      "median_send_p50_ms": 2.4,
+      "median_recv_p50_ms": 0.027
+    },
+    {
+      "scenario": "targeted_injection",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 0,
+      "total_accepted": 761,
+      "total_locked": 641,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 39.28,
+      "median_send_p50_ms": 2.425,
+      "median_recv_p50_ms": 0.971
+    },
+    {
+      "scenario": "crash_boundaries",
+      "runs": 15,
+      "total_sent_slots": 1389,
+      "total_abandoned": 503,
+      "total_accepted": 869,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 33.72,
+      "median_send_p50_ms": 2.42,
+      "median_recv_p50_ms": 0.027
+    },
+    {
+      "scenario": "concurrent_allocation",
+      "runs": 15,
+      "total_sent_slots": 900,
+      "total_abandoned": 0,
+      "total_accepted": 887,
+      "total_locked": 0,
+      "total_violations": 0,
+      "median_entropy_per_payload_byte": 21.48,
+      "median_send_p50_ms": 78.435,
+      "median_recv_p50_ms": 0.0
+    }
+  ],
+  "r_comparison": [
+    {
+      "R": 8,
+      "attacker_packets_on_20_slots": 200,
+      "attacker_work_ms": 360.16,
+      "avg_ms_per_attacker_pkt": 1.801,
+      "lock_one_slot_total_ms": 19.44,
+      "total_mac_vault_reads": 168,
+      "slots_locked_of_20": 20,
+      "useful_delivered_of_20": 0,
+      "total_rx_locked": 21
+    },
+    {
+      "R": 256,
+      "attacker_packets_on_20_slots": 200,
+      "attacker_work_ms": 534.63,
+      "avg_ms_per_attacker_pkt": 2.673,
+      "lock_one_slot_total_ms": 569.05,
+      "total_mac_vault_reads": 476,
+      "slots_locked_of_20": 0,
+      "useful_delivered_of_20": 20,
+      "total_rx_locked": 1
+    }
+  ]
+}
