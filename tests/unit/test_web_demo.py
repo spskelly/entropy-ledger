@@ -59,11 +59,12 @@ def test_demo_end_to_end_honest_ux_gaps_attacks_and_research_refusal() -> None:
     try:
         base = srv.base_url
 
-        # 1. HTML loads with TEST profile banner, plain-English explainer, and 7-step walkthrough
+        # 1. HTML loads with TEST profile banner, welcome modal, spotlight tour, and auto-play
         code, html = _get(f"{base}/")
         assert code == 200
         assert "TEST PROFILE" in html
-        assert "What you're looking at" in html
+        assert "Welcome to Entropy Ledger" in html
+        assert "Auto-Play Guided Story" in html
         assert "Step 1 of 7" in html
         assert "Live Public State-Machine Event Feed" in html
         assert _get(f"{base}/favicon.ico")[0] == 204
