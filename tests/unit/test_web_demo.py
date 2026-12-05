@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
+import tempfile
 import urllib.error
 import urllib.request
+from pathlib import Path
 import pytest
 
-from entropy_ledger.web_demo import DemoHttpServer
+from entropy_ledger.web_demo import _DEMO_HTML, DemoHttpServer
 
 
 def _get(url: str) -> tuple[int, str]:
@@ -29,6 +34,20 @@ def _post_json(url: str, payload: dict[str, object]) -> tuple[int, dict[str, obj
         return exc.code, json.loads(exc.read().decode("utf-8"))
 
 
+def test_demo_embedded_js_syntax_valid() -> None:
+    """Guard against Python string-escape bugs breaking embedded demo JavaScript."""
+    match = re.search(r"<script>(.*)</script>", _DEMO_HTML, re.S)
+    assert match is not None
+    js_code = match.group(1)
+    node = shutil.which("node")
+    if node is not None:
+        with tempfile.TemporaryDirectory() as td:
+            js_file = Path(td) / "demo.js"
+            js_file.write_text(js_code, encoding="utf-8")
+            proc = subprocess.run([node, "--check", str(js_file)], capture_output=True, text=True)
+            assert proc.returncode == 0, proc.stderr
+
+
 def test_demo_server_loopback_only_guard() -> None:
     with pytest.raises(ValueError, match="loopback"):
         DemoHttpServer(host="0.0.0.0", port=0)
@@ -47,6 +66,7 @@ def test_demo_end_to_end_honest_ux_gaps_attacks_and_research_refusal() -> None:
         assert "What you're looking at" in html
         assert "Step 1 of 7" in html
         assert "Live Public State-Machine Event Feed" in html
+        assert _get(f"{base}/favicon.ico")[0] == 204
 
         # 2. Initial state shows TEST profile and research_enabled=False
         code, state_txt = _get(f"{base}/api/state")

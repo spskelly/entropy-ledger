@@ -280,7 +280,7 @@ class DemoSession:
             return {"endpoint": who, "retired_epoch_hex": epoch_hex}
 
 
-_DEMO_HTML = """<!doctype html>
+_DEMO_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -727,6 +727,8 @@ class DemoHttpServer:
                     self._send(200, _DEMO_HTML.encode("utf-8"), "text/html; charset=utf-8")
                 elif self.path == "/api/state":
                     self._send_json(200, session.snapshot())
+                elif self.path == "/favicon.ico":
+                    self._send(204, b"", "image/x-icon")
                 else:
                     self._send_json(404, {"error": "not found"})
 
