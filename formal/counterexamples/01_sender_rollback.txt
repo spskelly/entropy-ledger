@@ -1,0 +1,412 @@
+﻿TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 78 and seed -3967942255300086339 with 16 workers on 16 cores with 14546MB heap and 64MB offheap memory [pid: 53968] (Windows 10 10.0 amd64, Eclipse Adoptium 21.0.4 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file D:\Projects\entropy-ledger\formal\Protocol.tla
+Parsing file C:\Users\Skelly\AppData\Local\Temp\Naturals.tla
+Parsing file C:\Users\Skelly\AppData\Local\Temp\FiniteSets.tla
+Parsing file C:\Users\Skelly\AppData\Local\Temp\Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Protocol
+Starting... (2026-12-05 16:45:05)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-05 16:45:05.
+Error: Invariant Inv_S1 is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 0)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"NONE", 99, 99>>,
+  pkt |-> [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE],
+  kind |-> "INIT" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 0)
+/\ txOwner = (<<"E1", 0, 0>> :> "NONE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "NONE", op |-> "NONE"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = FALSE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "FREE")
+
+State 2: <MutTakeTxSnap line 525, col 5 to line 535, col 64 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 0)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"NONE", 99, 99>>,
+  pkt |-> [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE],
+  kind |-> "MUT_TX_SNAP" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 0)
+/\ txOwner = (<<"E1", 0, 0>> :> "NONE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "NONE", op |-> "NONE"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "FREE")
+
+State 3: <SenderBurn line 253, col 5 to line 265, col 83 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 0)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"E1", 0, 0>>,
+  pkt |-> [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE],
+  kind |-> "SENDER_BURN" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 0)
+/\ txOwner = (<<"E1", 0, 0>> :> "LIVE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "AUTH", op |-> "OP1"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "BURNED")
+
+State 4: <SenderConstruct line 291, col 5 to line 306, col 45 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 0)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"E1", 0, 0>>,
+  pkt |-> [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE],
+  kind |-> "SENDER_CONSTRUCT" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 1)
+/\ txOwner = (<<"E1", 0, 0>> :> "LIVE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "M1", phase |-> "BUILT", op |-> "OP1"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "BURNED")
+
+State 5: <SenderSeal line 314, col 5 to line 329, col 83 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 1)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"E1", 0, 0>>,
+  pkt |-> [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE],
+  kind |-> "SENDER_SEAL" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 1)
+/\ txOwner = (<<"E1", 0, 0>> :> "NONE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "NONE", op |-> "NONE"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "SEALED")
+
+State 6: <MutRestoreTxSnap line 538, col 5 to line 551, col 45 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 1)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"NONE", 99, 99>>,
+  pkt |-> [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE],
+  kind |-> "MUT_SENDER_ROLLBACK" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 1)
+/\ txOwner = (<<"E1", 0, 0>> :> "NONE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "NONE", op |-> "NONE"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "FREE")
+
+State 7: <SenderBurn line 253, col 5 to line 265, col 83 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 1)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"E1", 0, 0>>,
+  pkt |-> [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE],
+  kind |-> "SENDER_BURN" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 1)
+/\ txOwner = (<<"E1", 0, 0>> :> "LIVE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "NONE", phase |-> "AUTH", op |-> "OP1"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "BURNED")
+
+State 8: <SenderConstruct line 291, col 5 to line 306, col 45 of module Protocol>
+/\ histDelivered = (<<"E1", 0, 0>> :> FALSE)
+/\ txSnap = [ txState |-> (<<"E1", 0, 0>> :> "FREE"),
+  txOwner |-> (<<"E1", 0, 0>> :> "NONE"),
+  outbox |->
+      ( <<"E1", 0, 0>> :>
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ) ]
+/\ histPostTerminalCheck = FALSE
+/\ histSeals = (<<"E1", 0, 0>> :> 1)
+/\ rxAttempts = (<<"E1", 0, 0>> :> 0)
+/\ lastStep = [ slot |-> <<"E1", 0, 0>>,
+  pkt |-> [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE],
+  kind |-> "SENDER_CONSTRUCT" ]
+/\ hasRxSnap = FALSE
+/\ network = {}
+/\ nonAtomicRead = (<<"E1", 0, 0>> :> FALSE)
+/\ inboxCount = (<<"E1", 0, 0>> :> 0)
+/\ outbox = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"NONE", 99, 99>>, payload |-> "NONE", forged |-> FALSE] )
+/\ cloneUsed = (<<"E1", 0, 0>> :> FALSE)
+/\ histEverTerminal = (<<"E1", 0, 0>> :> FALSE)
+/\ liveRx = ( <<"E1", 0, 0>> :>
+      [ phase |-> "NONE",
+        pkt |->
+            [ slot |-> <<"NONE", 99, 99>>,
+              payload |-> "NONE",
+              forged |-> FALSE ] ] )
+/\ epochStatus = (<<"A", "E1">> :> "ACTIVE" @@ <<"B", "E1">> :> "ACTIVE")
+/\ rxSnap = [ rxAttempts |-> (<<"E1", 0, 0>> :> 0),
+  rxState |-> (<<"E1", 0, 0>> :> "OPEN"),
+  inboxCount |-> (<<"E1", 0, 0>> :> 0),
+  inboxPayload |-> (<<"E1", 0, 0>> :> "NONE") ]
+/\ histConstructions = (<<"E1", 0, 0>> :> 2)
+/\ txOwner = (<<"E1", 0, 0>> :> "LIVE")
+/\ histConstructedPkt = ( <<"E1", 0, 0>> :>
+      [slot |-> <<"E1", 0, 0>>, payload |-> "M1", forged |-> FALSE] )
+/\ liveTx = (<<"E1", 0, 0>> :> [payload |-> "M1", phase |-> "BUILT", op |-> "OP1"])
+/\ histSealMatches = TRUE
+/\ histMacChecks = (<<"E1", 0, 0>> :> 0)
+/\ histAccepts = (<<"E1", 0, 0>> :> 0)
+/\ histEmittedLegit = {}
+/\ hasTxSnap = TRUE
+/\ rxState = (<<"E1", 0, 0>> :> "OPEN")
+/\ rxCrashCount = 0
+/\ inboxPayload = (<<"E1", 0, 0>> :> "NONE")
+/\ txState = (<<"E1", 0, 0>> :> "BURNED")
+
+369 states generated, 193 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 13.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 00s at (2026-12-05 16:45:05)
+
