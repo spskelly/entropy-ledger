@@ -412,8 +412,7 @@ _DEMO_HTML = r"""<!doctype html>
   .tour-popover h4 { margin: 0 0 6px 0; font-size: 15.5px; color: #f8fafc; }
   .tour-popover p { margin: 0 0 10px 0; font-size: 13px; color: #dbeafe; }
   .tour-why { font-size: 11.8px; color: #93c5fd; background: rgba(7, 13, 26, 0.75); border-left: 3px solid #38bdf8; padding: 6px 9px; border-radius: 4px; margin-bottom: 12px; }
-  .autoplay-bar { height: 3px; background: #1e293b; border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
-  .autoplay-fill { height: 100%; background: #22c55e; width: 0%; transition: width 0.1s linear; }
+  .tour-result { font-size: 12px; color: #bbf7d0; background: rgba(6, 78, 59, 0.45); border-left: 3px solid #22c55e; padding: 6px 9px; border-radius: 4px; margin-bottom: 12px; }
 
   /* Floating spotlight pointer pill */
   .hidden { display: none !important; }
@@ -431,8 +430,7 @@ _DEMO_HTML = r"""<!doctype html>
       <p>Zero-hardness-assumption messaging (OTP + Toeplitz MAC + crash-safe SQLite) over an untrusted relay</p>
     </div>
     <div class="row" style="margin:0;">
-      <button class="green" onclick="startAutoPlay()">▶ Auto-Play Story</button>
-      <button onclick="startTour(0)">Guided Tour</button>
+      <button class="green" onclick="startFreshTour()">▶ Guided Tour</button>
       <button class="sec" onclick="openWelcome()">What Is This?</button>
       <button class="warn" onclick="resetSandbox()">Reset</button>
     </div>
@@ -486,8 +484,7 @@ _DEMO_HTML = r"""<!doctype html>
   </div>
   <div class="row" style="justify-content: flex-end;">
     <button class="sec" onclick="closeWelcome()">Skip to Sandbox</button>
-    <button onclick="closeWelcome(); startTour(0);">Step-by-Step Tour</button>
-    <button class="green" onclick="closeWelcome(); startAutoPlay();">▶ Auto-Play Guided Story</button>
+    <button class="green" onclick="closeWelcome(); startTour(0);">▶ Start Guided Tour</button>
   </div>
 </div>
 
@@ -497,19 +494,17 @@ _DEMO_HTML = r"""<!doctype html>
     <span class="step-badge" id="tour-badge">Step 1 of 7</span>
     <div class="dots" id="tour-dots"></div>
   </div>
-  <div class="autoplay-bar hidden" id="autoplay-bar"><div class="autoplay-fill" id="autoplay-fill"></div></div>
   <h4 id="tour-title"></h4>
   <p id="tour-body"></p>
   <div class="tour-why" id="tour-why"></div>
+  <div class="tour-result hidden" id="tour-result"></div>
   <div class="row" style="justify-content: space-between; margin:0;">
     <div class="row" style="margin:0;">
-      <button class="sec" onclick="prevStep()">←</button>
-      <button class="sec" onclick="nextStep()">→</button>
-      <button class="sec" id="autoplay-toggle-btn" onclick="toggleAutoPlay()">▶ Auto</button>
+      <button class="sec" id="tour-prev-btn" onclick="prevStep()">← Back</button>
+      <button class="sec" onclick="endTour()">Exit</button>
     </div>
     <div class="row" style="margin:0;">
-      <button class="green" id="tour-run-btn" onclick="runCurrentStep()">Run Step</button>
-      <button class="sec" onclick="endTour()">Exit</button>
+      <button class="green" id="tour-primary-btn" onclick="handlePrimaryTourClick()">Next →</button>
     </div>
   </div>
 </div>
@@ -521,38 +516,36 @@ let lastSnap = null;
 let tourActive = false;
 let tourStep = 0;
 let completedSteps = new Set();
-let autoPlaying = false;
-let autoTimer = null;
-let autoTick = null;
+let stepResultNotes = {};
 
 const TOUR_STEPS = [
   {
     title: "1. Pre-Shared Vault & Entropy Fuel Gauge",
     target: "[data-tour='alice-gauge']",
     fallback: "#alice-card",
-    btnLabel: "Next →",
+    hasAction: false,
     body: "Alice and Bob start with 16 offline-provisioned TEST slots each. Watch this blue fuel bar: every message burns 1 slot forever (2,112 secret bytes). Directions are disjoint so Alice and Bob can never collide.",
-    why: "Information-theoretic secrecy treats randomness as finite fuel—when your gauge hits 0, you refuel with a new offline epoch.",
-    action: async () => { completedSteps.add(0); }
+    why: "Information-theoretic secrecy treats randomness as finite fuel—when your gauge hits 0, you refuel with a new offline epoch."
   },
   {
     title: "2. Burn Before Read → Opaque 1,072-Byte Blobs",
     target: "[data-tour='relay-bob']",
     fallback: "#relay-card",
-    btnLabel: "▶ Send 2 Messages",
+    hasAction: true,
+    btnLabel: "▶ Send 2 Messages From Alice",
     body: "Let Alice send \"Meet at dawn\" (#0) and \"Bring coffee\" (#1). Alice durably burns each slot BEFORE reading secrets, her outbox honestly says SUBMITTED (no fake 'Delivered' checkmarks), and the Relay sees only two identical 1,072-byte random-looking blobs.",
     why: "Fixed packet sizes hide exact message length; burn-before-read guarantees a crash can never reuse a pad.",
     action: async () => {
       await api('/api/send', {sender:'alice', text:'Meet at dawn'}, true);
       await api('/api/send', {sender:'alice', text:'Bring coffee'}, true);
-      completedSteps.add(1);
-      toast("Alice sent slots #0 and #1 — look at the identical 1,072B opaque blobs in the Relay.");
+      return "Done! Look at the Relay queue: two opaque 1,072-byte blobs (#0 and #1), and Alice's fuel gauge dropped to 14/16.";
     }
   },
   {
     title: "3. Hostile Relay: Reorder & Duplicate → Honest Gap",
     target: "[data-tour='bob-inbox']",
     fallback: "#bob-card",
+    hasAction: true,
     btnLabel: "▶ Reorder & Deliver #1 First",
     body: "Now play the hostile relay! We reverse the queue so #1 arrives BEFORE #0, duplicate #1, and deliver both copies to Bob. Watch Bob's inbox show an honest amber GAP at #0 (never fabricated) while discarding the duplicate #1 with zero extra MAC checks.",
     why: "Async protocols over hostile links must accept out-of-order packets and enforce at-most-once inbox insertion.",
@@ -561,27 +554,27 @@ const TOUR_STEPS = [
       await api('/api/relay/mutate', {recipient:'bob', action:'duplicate_first'}, true);
       await api('/api/relay/mutate', {recipient:'bob', action:'deliver_first'}, true);
       await api('/api/relay/mutate', {recipient:'bob', action:'deliver_first'}, true);
-      completedSteps.add(2);
-      toast("Slot #1 delivered twice (duplicate ignored). Amber GAP appears honestly at Slot #0!");
+      return "Done! Look at Bob's inbox: #1 arrived twice (duplicate safely ignored) and an honest amber GAP sits at #0.";
     }
   },
   {
     title: "4. Delayed Packet Arrives & Fills the Gap",
     target: "[data-tour='bob-inbox']",
     fallback: "#bob-card",
-    btnLabel: "▶ Deliver Delayed #0",
+    hasAction: true,
+    btnLabel: "▶ Deliver Delayed Slot #0",
     body: "Now Bob drains the relay unconditionally and receives the delayed packet #0. Watch the amber GAP disappear as \"Meet at dawn\" snaps cleanly above \"Bring coffee\" in exact slot order.",
     why: "Unconditional dequeue (N05): Bob empties the relay BEFORE verifying tags so the relay never learns pass/fail.",
     action: async () => {
       await api('/api/receive', {recipient:'bob'}, true);
-      completedSteps.add(3);
-      toast("Gap filled! Bob's inbox is now in exact slot order (#0, #1).");
+      return "Done! The amber GAP vanished—Bob's inbox now displays #0 and #1 in exact slot order.";
     }
   },
   {
     title: "5. Brute-Force Attack: 8 Bad Tags Lock Slot #2",
     target: "[data-tour='bob-inbox']",
     fallback: "#bob-card",
+    hasAction: true,
     btnLabel: "▶ Flood Slot #2 (8 Bad Tags)",
     body: "An attacker floods Bob's unused Slot #2 with 8 forged packets. Bob durably increments attempt_count BEFORE each check; on attempt R = 8, Slot #2 permanently LOCKS—capping forgery odds at <= 8 / 2^128 and ignoring all further junk with zero writes.",
     why: "Attempt caps prevent brute-force guessing at the deliberate cost of slot-lockout DoS, which is surfaced directly to Bob.",
@@ -589,14 +582,14 @@ const TOUR_STEPS = [
       const e1 = lastSnap.bob.status.epochs.find(e => e.status === 'ACTIVE').epoch_id_hex;
       await api('/api/attack/bad_tag', {recipient:'bob', epoch_hex:e1, slot_index:2, count:8}, true);
       await api('/api/receive', {recipient:'bob'}, true);
-      completedSteps.add(4);
-      toast("Slot #2 hit R=8 failed attempts and permanently LOCKED!");
+      return "Done! Slot #2 hit R=8 failed checks and permanently LOCKED. Further junk triggers zero MAC checks.";
     }
   },
   {
     title: "6. Red-Alert Anomaly: Valid MAC + Corrupt Frame",
     target: "#bob-card",
     fallback: "#bob-card",
+    hasAction: true,
     btnLabel: "▶ Trigger Critical Alarm (#3)",
     body: "Because sender and receiver share the exact same parser, a valid MAC with an unparseable frame is impossible under honest operation. This TEST fixture triggers that red-alert CRITICAL SECURITY ANOMALY banner on Slot #3.",
     why: "REJECTED_AUTHENTICATED_FORMAT signals a 2^-128 forgery (event F), post-import pad corruption, or peer compromise.",
@@ -604,17 +597,17 @@ const TOUR_STEPS = [
       const e1 = lastSnap.bob.status.epochs.find(e => e.status === 'ACTIVE').epoch_id_hex;
       await api('/api/attack/bad_frame_fixture', {recipient:'bob', epoch_hex:e1, slot_index:3}, true);
       await api('/api/receive', {recipient:'bob'}, true);
-      completedSteps.add(5);
-      toast("CRITICAL SECURITY ANOMALY banner fired on Bob! Zero inbox rows inserted.");
+      return "Done! Bob raised the red CRITICAL SECURITY ANOMALY banner and inserted zero inbox rows.";
     }
   },
   {
     title: "7. RESEARCH Fail-Closed, Multi-Epoch Refuel & Trace Stream",
     target: "#trace-card",
     fallback: "#trace-card",
+    hasAction: true,
     btnLabel: "▶ Run Custody Finale",
     body: "Watch three final guarantees: (1) Requesting RESEARCH fails closed (locked pending human review), (2) Epoch 2 provisions cleanly while Alice switches sends and irreversibly RETIRES Epoch 1, and (3) the TLA+ Public Event Feed below logs every durable transition with zero secrets.",
-    why: "Tour complete! Click Exit to explore the sandbox freely, or Reset to start fresh.",
+    why: "Once done, click Finish to explore the sandbox freely—or click Reset anytime to run again.",
     openTrace: true,
     action: async () => {
       document.getElementById('trace-details').open = true;
@@ -624,8 +617,7 @@ const TOUR_STEPS = [
       const newEp = await api('/api/provision', {slots:8, profile:'TEST'}, true);
       await api('/api/epoch/use', {who:'alice', epoch_hex:newEp.epoch_id_hex}, true);
       await api('/api/epoch/retire', {who:'alice', epoch_hex:oldE1}, true);
-      completedSteps.add(6);
-      toast("RESEARCH refused (" + errData.error.slice(0,52) + "...). Epoch 2 active; Epoch 1 retired!");
+      return "Done! RESEARCH refused (" + errData.error.slice(0, 56) + "...). Epoch 2 is active, Epoch 1 is retired, and the full TLA+ trace is open below.";
     }
   }
 ];
@@ -643,7 +635,6 @@ function esc(s) {
 }
 
 function openWelcome() {
-  stopAutoPlay();
   endTour();
   document.getElementById('scrim').classList.add('visible');
   document.getElementById('welcome-modal').classList.remove('hidden');
@@ -721,17 +712,37 @@ function renderTourPopover() {
   pop.classList.remove('hidden');
 
   const s = TOUR_STEPS[tourStep];
+  const isDone = completedSteps.has(tourStep);
+  const isLast = tourStep === TOUR_STEPS.length - 1;
   document.getElementById('tour-badge').textContent = `Step ${tourStep + 1} of ${TOUR_STEPS.length}`;
   document.getElementById('tour-title').textContent = s.title;
   document.getElementById('tour-body').textContent = s.body;
   document.getElementById('tour-why').textContent = s.why;
-  document.getElementById('tour-run-btn').textContent = s.btnLabel;
-  document.getElementById('autoplay-toggle-btn').textContent = autoPlaying ? '⏸ Pause' : '▶ Auto';
-  document.getElementById('autoplay-bar').classList.toggle('hidden', !autoPlaying);
+
+  const resEl = document.getElementById('tour-result');
+  if (stepResultNotes[tourStep]) {
+    resEl.textContent = stepResultNotes[tourStep];
+    resEl.classList.remove('hidden');
+  } else {
+    resEl.classList.add('hidden');
+  }
+
+  document.getElementById('tour-prev-btn').disabled = (tourStep === 0);
+  const primBtn = document.getElementById('tour-primary-btn');
+  if (s.hasAction && !isDone) {
+    primBtn.textContent = s.btnLabel;
+    primBtn.className = 'green';
+  } else if (isLast) {
+    primBtn.textContent = 'Finish & Explore Sandbox';
+    primBtn.className = 'green';
+  } else {
+    primBtn.textContent = 'Next Step →';
+    primBtn.className = '';
+  }
 
   document.getElementById('tour-dots').innerHTML = TOUR_STEPS.map((_, i) => {
     const cls = i === tourStep ? 'dot active' : (completedSteps.has(i) ? 'dot done' : 'dot');
-    return `<div class="${cls}" title="Step ${i+1}" onclick="stopAutoPlay(); startTour(${i});"></div>`;
+    return `<div class="${cls}" title="Step ${i+1}" onclick="startTour(${i});"></div>`;
   }).join('');
 
   highlightCurrentStep();
@@ -744,100 +755,46 @@ function startTour(stepIdx) {
   renderTourPopover();
 }
 
+async function startFreshTour() {
+  await api('/api/reset', {}, true);
+  completedSteps.clear();
+  stepResultNotes = {};
+  startTour(0);
+}
+
 function endTour() {
-  stopAutoPlay();
   tourActive = false;
   renderTourPopover();
 }
 
-function nextStep() {
-  stopAutoPlay();
-  if (tourStep < TOUR_STEPS.length - 1) { tourStep++; renderTourPopover(); }
-  else { endTour(); }
-}
-
 function prevStep() {
-  stopAutoPlay();
   if (tourStep > 0) { tourStep--; renderTourPopover(); }
 }
 
-async function runCurrentStep() {
-  await TOUR_STEPS[tourStep].action();
-  await refresh();
+async function handlePrimaryTourClick() {
+  const s = TOUR_STEPS[tourStep];
+  if (s.hasAction && !completedSteps.has(tourStep)) {
+    const note = await s.action();
+    completedSteps.add(tourStep);
+    if (note) stepResultNotes[tourStep] = note;
+    await refresh();
+    renderTourPopover();
+    return;
+  }
+  completedSteps.add(tourStep);
   if (tourStep < TOUR_STEPS.length - 1) {
     tourStep++;
     renderTourPopover();
   } else {
-    renderTourPopover();
+    endTour();
+    toast("Tour complete! Explore the sandbox freely or click Reset anytime.");
   }
-}
-
-function stopAutoPlay() {
-  autoPlaying = false;
-  clearTimeout(autoTimer);
-  clearInterval(autoTick);
-  document.getElementById('autoplay-bar').classList.add('hidden');
-  document.getElementById('autoplay-fill').style.width = '0%';
-  if (tourActive) {
-    document.getElementById('autoplay-toggle-btn').textContent = '▶ Auto';
-  }
-}
-
-function toggleAutoPlay() {
-  if (autoPlaying) stopAutoPlay();
-  else startAutoPlay(tourStep);
-}
-
-async function startAutoPlay(fromStep) {
-  stopAutoPlay();
-  if (fromStep === undefined) {
-    await api('/api/reset', {}, true);
-    completedSteps.clear();
-    tourStep = 0;
-  } else {
-    tourStep = fromStep;
-  }
-  closeWelcome();
-  tourActive = true;
-  autoPlaying = true;
-  renderTourPopover();
-  scheduleNextAutoStep();
-}
-
-function scheduleNextAutoStep() {
-  if (!autoPlaying || !tourActive) return;
-  const durationMs = 4600;
-  const startTs = Date.now();
-  const fill = document.getElementById('autoplay-fill');
-  fill.style.width = '0%';
-  clearInterval(autoTick);
-  autoTick = setInterval(() => {
-    const pct = Math.min(100, ((Date.now() - startTs) / durationMs) * 100);
-    fill.style.width = pct + '%';
-  }, 80);
-
-  clearTimeout(autoTimer);
-  autoTimer = setTimeout(async () => {
-    clearInterval(autoTick);
-    if (!autoPlaying) return;
-    await TOUR_STEPS[tourStep].action();
-    await refresh();
-    if (tourStep < TOUR_STEPS.length - 1) {
-      tourStep++;
-      renderTourPopover();
-      scheduleNextAutoStep();
-    } else {
-      stopAutoPlay();
-      renderTourPopover();
-      toast("Auto-Play complete! Click Exit to explore manually.");
-    }
-  }, durationMs);
 }
 
 async function resetSandbox() {
-  stopAutoPlay();
   await api('/api/reset', {}, true);
   completedSteps.clear();
+  stepResultNotes = {};
   tourStep = 0;
   if (tourActive) renderTourPopover();
   toast("Sandbox reset to a fresh 16-slot TEST Epoch 1.");
@@ -954,6 +911,8 @@ async function refresh() {
 window.addEventListener('resize', () => { if (tourActive) highlightCurrentStep(); });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeWelcome(); endTour(); }
+  else if (tourActive && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); handlePrimaryTourClick(); }
+  else if (tourActive && e.key === 'ArrowLeft') { e.preventDefault(); prevStep(); }
 });
 
 refresh().then(() => openWelcome());
