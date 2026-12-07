@@ -17,7 +17,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 DOCS_DIR = ROOT / "docs"
 ENGINE_JS = DOCS_DIR / "demo_engine.js"
-INDEX_HTML = DOCS_DIR / "index.html"
+LANDING_HTML = DOCS_DIR / "index.html"
+DEMO_HTML = DOCS_DIR / "demo.html"
 VECTORS_JSON = ROOT / "tests" / "fixtures" / "independent_vectors.json"
 
 
@@ -28,14 +29,22 @@ def _require_node() -> str:
     return node
 
 
-def test_static_pages_js_syntax_valid() -> None:
+def test_static_pages_landing_and_demo_js_syntax_valid() -> None:
     node = _require_node()
-    # 1. Engine syntax check
+    # 1. Landing page includes honest context, strengths/weaknesses, and CTA to ./demo.html
+    landing = LANDING_HTML.read_text(encoding="utf-8")
+    assert "./demo.html" in landing
+    assert "Why This Exists" in landing
+    assert "Realistic Strengths &amp; Acknowledged Weaknesses" in landing
+    assert "NOT AUDITED BY A HUMAN CRYPTOGRAPHER" in landing
+
+    # 2. Engine syntax check
     proc1 = subprocess.run([node, "--check", str(ENGINE_JS)], capture_output=True, text=True)
     assert proc1.returncode == 0, proc1.stderr
 
-    # 2. Inline script in docs/index.html syntax check
-    html = INDEX_HTML.read_text(encoding="utf-8")
+    # 3. Inline script in docs/demo.html syntax check
+    html = DEMO_HTML.read_text(encoding="utf-8")
+    assert "./index.html" in html
     matches = re.findall(r"<script>(.*?)</script>", html, re.S)
     assert len(matches) == 1
     with tempfile.TemporaryDirectory() as td:

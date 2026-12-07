@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entropy Ledger — Interactive Information-Theoretic Messaging Demo</title>
+<style>
+  :root {
+    --bg: #070d1a;
+    --panel: #111b2e;
+    --sub: #0a1222;
+    --border: #23324d;
+    --accent: #38bdf8;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; padding-bottom: 50px; }
+  a { color: #7dd3fc; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .banner { background: #92400e; color: #fef3c7; padding: 8px 16px; font-weight: 700; text-align: center; font-size: 12px; letter-spacing: 0.02em; border-bottom: 1px solid #d97706; }
+  .wrap { max-width: 1460px; margin: 0 auto; padding: 18px 20px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .title-block h1 { margin: 0; font-size: 21px; color: #f8fafc; letter-spacing: -0.01em; }
+  .title-block p { margin: 2px 0 0 0; font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
+
+  .grid { display: grid; grid-template-columns: 1fr 0.92fr 1fr; gap: 18px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; transition: box-shadow 0.25s ease, border-color 0.25s ease; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #1e2d45; }
+  .card-head h2 { margin: 0; font-size: 15.5px; color: #f8fafc; }
+  .role-tag { font-size: 11px; color: #94a3b8; background: #0a1222; border: 1px solid #23324d; padding: 2px 8px; border-radius: 999px; }
+
+  .section-box { border-radius: 9px; padding: 8px; margin: 10px -8px; transition: background 0.25s, box-shadow 0.25s; position: relative; }
+  h3 { margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+  .gauge { background: var(--sub); border: 1px solid #1e2d45; border-radius: 8px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
+  .bar { height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #38bdf8); transition: width 0.35s ease; }
+
+  input { background: var(--sub); color: #f8fafc; border: 1px solid #334155; border-radius: 7px; padding: 8px 10px; font-size: 13px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  button { background: #0284c7; color: #fff; border: none; border-radius: 7px; padding: 7px 12px; cursor: pointer; font-size: 12px; font-weight: 600; transition: filter 0.15s, transform 0.1s; }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.green { background: #16a34a; }
+  button.warn { background: #d97706; }
+  button.danger { background: #dc2626; }
+  button.sec { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+
+  .msg { background: var(--sub); border-left: 3px solid #22c55e; padding: 8px 10px; margin: 5px 0; border-radius: 5px; font-size: 13px; }
+  .gap { background: #1c170d; border-left: 3px dashed #f59e0b; padding: 8px 10px; margin: 5px 0; border-radius: 5px; font-size: 12px; color: #fcd34d; }
+  .locked { background: #261014; border-left: 3px solid #ef4444; padding: 8px 10px; margin: 5px 0; border-radius: 5px; font-size: 12px; color: #fca5a5; }
+  .critical { background: #7f1d1d; border: 2px solid #f87171; padding: 10px 12px; margin: 8px 0; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: #fee2e2; }
+  .pkt { background: var(--sub); border: 1px solid #1e2d45; padding: 7px 9px; margin: 5px 0; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: #cbd5e1; word-break: break-all; }
+  .empty-note { color: #64748b; font-size: 12px; font-style: italic; padding: 4px 2px; }
+  .status-pill { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .pill-active { background: #064e3b; color: #6ee7b7; }
+  .pill-retired { background: #27272a; color: #a1a1aa; }
+
+  details { margin-top: 10px; background: rgba(10,18,34,0.6); border: 1px solid #1e2d45; border-radius: 8px; padding: 8px 10px; }
+  summary { cursor: pointer; font-size: 11.5px; font-weight: 600; color: #94a3b8; user-select: none; }
+  summary:hover { color: #e2e8f0; }
+
+  .trace-wrap { margin-top: 18px; }
+  .trace-list { max-height: 170px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; background: var(--sub); border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .trace-row { padding: 3px 0; border-bottom: 1px solid #152036; color: #cbd5e1; }
+  .trace-kind { color: #38bdf8; font-weight: 700; }
+  .trace-role { color: #6ee7b7; font-weight: 700; }
+
+  /* Research & Evidence Footer */
+  .evidence-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+  .ev-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 12.5px; color: #cbd5e1; }
+  .ev-card h3 { color: #7dd3fc; margin-bottom: 8px; }
+  .ev-card ul { margin: 6px 0 0 0; padding-left: 18px; }
+  .ev-card li { margin-bottom: 5px; }
+
+  /* ===== MODAL WELCOME & SPOTLIGHT TOUR OVERLAY ===== */
+  .scrim {
+    position: fixed; inset: 0;
+    background: rgba(2, 6, 23, 0.82);
+    backdrop-filter: blur(2.5px);
+    z-index: 50;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .scrim.visible { opacity: 1; pointer-events: auto; }
+
+  .tour-elevated {
+    position: relative !important;
+    z-index: 65 !important;
+    background: #132138 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 0 0 2px #38bdf8, 0 0 36px rgba(56, 189, 248, 0.45) !important;
+    animation: pulseRing 2.2s infinite ease-in-out;
+  }
+  @keyframes pulseRing {
+    0%, 100% { box-shadow: 0 0 0 2px #38bdf8, 0 0 28px rgba(56, 189, 248, 0.35); }
+    50%      { box-shadow: 0 0 0 4px #7dd3fc, 0 0 44px rgba(56, 189, 248, 0.60); }
+  }
+
+  .welcome-modal {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(620px, 92vw);
+    max-height: 90vh; overflow-y: auto;
+    background: linear-gradient(160deg, #13223a 0%, #0f172a 100%);
+    border: 1.5px solid #38bdf8;
+    border-radius: 14px;
+    padding: 24px 26px;
+    z-index: 80;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+  }
+  .welcome-modal h2 { margin: 0 0 6px 0; font-size: 21px; color: #f8fafc; }
+  .welcome-sub { margin: 0 0 16px 0; color: #94a3b8; font-size: 13.5px; }
+  .welcome-points { display: grid; gap: 10px; margin-bottom: 20px; }
+  .wp { background: rgba(15, 23, 42, 0.8); border: 1px solid #263854; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #cbd5e1; }
+  .wp strong { color: #7dd3fc; }
+
+  .tour-popover {
+    position: fixed;
+    width: min(440px, 92vw);
+    background: #0f1c31;
+    border: 1.5px solid #38bdf8;
+    border-radius: 12px;
+    padding: 16px 18px;
+    z-index: 90;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+    transition: top 0.35s cubic-bezier(0.22, 1, 0.36, 1), left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tour-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .step-badge { background: #0284c7; color: #fff; font-weight: 700; font-size: 11px; padding: 3px 9px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .dots { display: flex; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #334155; cursor: pointer; }
+  .dot.active { background: #38bdf8; transform: scale(1.3); }
+  .dot.done { background: #22c55e; }
+  .tour-popover h4 { margin: 0 0 6px 0; font-size: 15.5px; color: #f8fafc; }
+  .tour-popover p { margin: 0 0 10px 0; font-size: 13px; color: #dbeafe; }
+  .tour-why { font-size: 11.8px; color: #93c5fd; background: rgba(7, 13, 26, 0.75); border-left: 3px solid #38bdf8; padding: 6px 9px; border-radius: 4px; margin-bottom: 10px; }
+  .tour-result { font-size: 12px; color: #bbf7d0; background: rgba(6, 78, 59, 0.45); border-left: 3px solid #22c55e; padding: 6px 9px; border-radius: 4px; margin-bottom: 12px; }
+
+  .hidden { display: none !important; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid #38bdf8; padding: 9px 16px; border-radius: 999px; font-size: 12.5px; color: #f8fafc; max-width: 90vw; display: none; z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+
+  @media (max-width: 1100px) {
+    .grid, .evidence-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 900px) {
+    /* Mobile-friendly bottom sheet so popover never covers the spotlighted panel */
+    .tour-popover {
+      left: 50% !important;
+      top: auto !important;
+      bottom: 12px !important;
+      transform: translateX(-50%);
+      width: 94vw;
+      max-height: 48vh;
+      overflow-y: auto;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="banner" id="banner">BROWSER SIMULATION — TEST PROFILE ONLY (SYNTHETIC KEYS, IN-MEMORY STATE)</div>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="title-block">
+      <h1>Entropy Ledger</h1>
+      <p>Interactive client-side simulation of real v1 OTP + 128-bit Toeplitz MAC messaging over an untrusted relay</p>
+    </div>
+    <div class="row" style="margin:0;">
+      <a href="./index.html"><button class="sec" type="button">← Overview</button></a>
+      <button class="green" onclick="startFreshTour()">▶ Guided Tour</button>
+      <button class="sec" onclick="openWelcome()">What Is This?</button>
+      <button class="warn" onclick="resetSandbox()">Reset</button>
+      <a href="https://github.com/spskelly/entropy-ledger" target="_blank" rel="noopener"><button class="sec" type="button">GitHub ↗</button></a>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="alice-card">
+      <div class="card-head">
+        <h2>Alice</h2>
+        <span class="role-tag">Role A · sends dir 0 · recvs dir 1</span>
+      </div>
+      <div id="alice-body"></div>
+    </div>
+
+    <div class="card" id="relay-card">
+      <div class="card-head">
+        <h2>Untrusted Relay</h2>
+        <span class="role-tag">Opaque 1,072-byte blobs</span>
+      </div>
+      <div id="relay-body"></div>
+    </div>
+
+    <div class="card" id="bob-card">
+      <div class="card-head">
+        <h2>Bob</h2>
+        <span class="role-tag">Role B · sends dir 1 · recvs dir 0</span>
+      </div>
+      <div id="bob-body"></div>
+    </div>
+  </div>
+
+  <div class="trace-wrap" id="trace-card">
+    <details id="trace-details">
+      <summary>Live Public State-Machine Event Feed (TLA+ Trace Stream — Zero Secrets / Zero Plaintext)</summary>
+      <div class="trace-list" id="trace-list"></div>
+    </details>
+  </div>
+
+  <div class="evidence-grid">
+    <div class="ev-card">
+      <h3>Real Crypto Running In Your Browser</h3>
+      <p style="margin:0 0 6px 0;">Every click here executes the actual <strong>1,072-byte v1 wire framing</strong>, <strong>1,024-byte one-time pad XOR</strong>, and <strong>8,448×128 GF(2) Toeplitz MAC</strong> directly in JavaScript—verified bit-for-bit against independent Java 21 golden vectors.</p>
+      <p style="margin:0;color:#94a3b8;font-size:11.5px;">State in this static page is in-memory for instant zero-server exploration; run the Python CLI locally for real SQLite <code>WAL+FULL</code> durability and OS process locks.</p>
+    </div>
+    <div class="ev-card">
+      <h3>Verification &amp; Research Artifacts</h3>
+      <ul>
+        <li><a href="https://github.com/spskelly/entropy-ledger/blob/main/docs/SPECIFICATION.md" target="_blank" rel="noopener">SPECIFICATION.md (v0.3-draft)</a> — sole normative spec</li>
+        <li><a href="https://github.com/spskelly/entropy-ledger/blob/main/formal/PHASE1_REPORT.md" target="_blank" rel="noopener">Phase 1 TLA+/TLC Report</a> — 40/40 checks &amp; negative controls</li>
+        <li><a href="https://github.com/spskelly/entropy-ledger/blob/main/evidence/PHASE4_REPORT.md" target="_blank" rel="noopener">Phase 4 Experiments</a> — 180 hostile sweeps &amp; <code>R=8</code> vs <code>R=256</code></li>
+        <li><a href="https://github.com/spskelly/entropy-ledger/blob/main/docs/PHASE5_PROVISIONING_AND_FEASIBILITY.md" target="_blank" rel="noopener">Phase 5 Physical Entropy Feasibility</a> &amp; <a href="https://github.com/spskelly/entropy-ledger/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a></li>
+      </ul>
+    </div>
+    <div class="ev-card">
+      <h3>Honest Scope &amp; Non-Goals</h3>
+      <ul>
+        <li><strong>Research POC only:</strong> not audited by a human cryptographer; <code>RESEARCH</code> profile and active-secrecy Claim 8 remain locked (D-20, D-21).</li>
+        <li><strong>No software rollback protection:</strong> restoring a backup or VM snapshot causes pad reuse.</li>
+        <li><strong>No baseline forward secrecy:</strong> used pads stay on disk until optional Phase 6 hardware custody.</li>
+        <li><strong>Metadata not hidden:</strong> traffic timing, counts, and public headers remain visible.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Dimmed Backdrop Scrim -->
+<div class="scrim" id="scrim"></div>
+
+<!-- Welcome Modal -->
+<div class="welcome-modal hidden" id="welcome-modal" role="dialog" aria-modal="true">
+  <h2>Welcome to Entropy Ledger</h2>
+  <p class="welcome-sub">A self-contained browser sandbox where you control <strong>Alice</strong>, <strong>Bob</strong>, and the <strong>hostile relay</strong> between them.</p>
+  <div class="welcome-points">
+    <div class="wp"><strong>Zero math-hardness assumptions:</strong> No RSA, elliptic curves, or lattices. Every message permanently burns 1 pre-shared slot (2,112 secret bytes): a 1,024-byte one-time pad + 128-bit Toeplitz MAC—running live in your browser.</div>
+    <div class="wp"><strong>Crash-safe without ACKs:</strong> Alice burns each slot <em>before</em> reading secrets. No delivery handshakes and no fake "Delivered" checkmarks.</div>
+    <div class="wp"><strong>Play the adversary:</strong> Reorder packets to create honest inbox gaps, flood forged tags to trigger slot lockouts, and fire a critical format-rejection alarm.</div>
+  </div>
+  <div class="row" style="justify-content: flex-end;">
+    <button class="sec" onclick="closeWelcome()">Skip to Sandbox</button>
+    <button class="green" onclick="closeWelcome(); startTour(0);">▶ Start Guided Tour</button>
+  </div>
+</div>
+
+<!-- Floating Spotlight Popover -->
+<div class="tour-popover hidden" id="tour-popover" role="dialog">
+  <div class="tour-meta">
+    <span class="step-badge" id="tour-badge">Step 1 of 7</span>
+    <div class="dots" id="tour-dots"></div>
+  </div>
+  <h4 id="tour-title"></h4>
+  <p id="tour-body"></p>
+  <div class="tour-why" id="tour-why"></div>
+  <div class="tour-result hidden" id="tour-result"></div>
+  <div class="row" style="justify-content: space-between; margin:0;">
+    <div class="row" style="margin:0;">
+      <button class="sec" id="tour-prev-btn" onclick="prevStep()">← Back</button>
+      <button class="sec" onclick="endTour()">Exit</button>
+    </div>
+    <div class="row" style="margin:0;">
+      <button class="green" id="tour-primary-btn" onclick="handlePrimaryTourClick()">Next →</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="./demo_engine.js"></script>
+<script>
+const session = new window.EntropyLedgerDemo.BrowserDemoSession(16, 8);
+let lastSnap = null;
+let tourActive = false;
+let tourStep = 0;
+let completedSteps = new Set();
+let stepResultNotes = {};
+
+const TOUR_STEPS = [
+  {
+    title: "1. Pre-Shared Vault & Entropy Fuel Gauge",
+    target: "[data-tour='alice-gauge']",
+    fallback: "#alice-card",
+    hasAction: false,
+    body: "Alice and Bob start with 16 offline-provisioned TEST slots each. Watch this blue fuel bar: every message burns 1 slot forever (2,112 secret bytes). Directions are disjoint so Alice and Bob can never collide.",
+    why: "Information-theoretic secrecy treats randomness as finite fuel—when your gauge hits 0, you refuel with a new offline epoch."
+  },
+  {
+    title: "2. Burn Before Read → Opaque 1,072-Byte Blobs",
+    target: "[data-tour='relay-bob']",
+    fallback: "#relay-card",
+    hasAction: true,
+    btnLabel: "▶ Send 2 Messages From Alice",
+    body: "Let Alice send \"Meet at dawn\" (#0) and \"Bring coffee\" (#1). Alice burns each slot BEFORE reading secrets, her outbox honestly says SUBMITTED (no fake 'Delivered' checkmarks), and the Relay sees only two identical 1,072-byte random-looking blobs.",
+    why: "Fixed packet sizes hide exact message length; burn-before-read guarantees a crash can never reuse a pad.",
+    action: () => {
+      session.send('alice', 'Meet at dawn');
+      session.send('alice', 'Bring coffee');
+      return "Done! Look at the Relay queue: two opaque 1,072-byte blobs (#0 and #1), and Alice's fuel gauge dropped to 14/16.";
+    }
+  },
+  {
+    title: "3. Hostile Relay: Reorder & Duplicate → Honest Gap",
+    target: "[data-tour='bob-inbox']",
+    fallback: "#bob-card",
+    hasAction: true,
+    btnLabel: "▶ Reorder & Deliver #1 First",
+    body: "Now play the hostile relay! We reverse the queue so #1 arrives BEFORE #0, duplicate #1, and deliver both copies to Bob. Watch Bob's inbox show an honest amber GAP at #0 (never fabricated) while discarding the duplicate #1 with zero extra MAC checks.",
+    why: "Async protocols over hostile links must accept out-of-order packets and enforce at-most-once inbox insertion.",
+    action: () => {
+      session.relayMutate('bob', 'reverse');
+      session.relayMutate('bob', 'duplicate_first');
+      session.relayMutate('bob', 'deliver_first');
+      session.relayMutate('bob', 'deliver_first');
+      return "Done! Look at Bob's inbox: #1 arrived twice (duplicate safely ignored) and an honest amber GAP sits at #0.";
+    }
+  },
+  {
+    title: "4. Delayed Packet Arrives & Fills the Gap",
+    target: "[data-tour='bob-inbox']",
+    fallback: "#bob-card",
+    hasAction: true,
+    btnLabel: "▶ Deliver Delayed Slot #0",
+    body: "Now Bob drains the relay unconditionally and receives the delayed packet #0. Watch the amber GAP disappear as \"Meet at dawn\" snaps cleanly above \"Bring coffee\" in exact slot order.",
+    why: "Unconditional dequeue (N05): Bob empties the relay BEFORE verifying tags so the relay never learns pass/fail.",
+    action: () => {
+      session.receiveAll('bob');
+      return "Done! The amber GAP vanished—Bob's inbox now displays #0 and #1 in exact slot order.";
+    }
+  },
+  {
+    title: "5. Brute-Force Attack: 8 Bad Tags Lock Slot #2",
+    target: "[data-tour='bob-inbox']",
+    fallback: "#bob-card",
+    hasAction: true,
+    btnLabel: "▶ Flood Slot #2 (8 Bad Tags)",
+    body: "An attacker floods Bob's unused Slot #2 with 8 forged packets. Bob increments attempt_count BEFORE each check; on attempt R = 8, Slot #2 permanently LOCKS—capping forgery odds at <= 8 / 2^128 and ignoring all further junk with zero writes.",
+    why: "Attempt caps prevent brute-force guessing at the deliberate cost of slot-lockout DoS, which is surfaced directly to Bob.",
+    action: () => {
+      const e1 = lastSnap.bob.status.epochs.find(e => e.status === 'ACTIVE').epoch_id_hex;
+      session.injectBadTag('bob', e1, 2, 8);
+      session.receiveAll('bob');
+      return "Done! Slot #2 hit R=8 failed checks and permanently LOCKED. Further junk triggers zero MAC checks.";
+    }
+  },
+  {
+    title: "6. Red-Alert Anomaly: Valid MAC + Corrupt Frame",
+    target: "#bob-card",
+    fallback: "#bob-card",
+    hasAction: true,
+    btnLabel: "▶ Trigger Critical Alarm (#3)",
+    body: "Because sender and receiver share the exact same parser, a valid MAC with an unparseable frame is impossible under honest operation. This TEST fixture triggers that red-alert CRITICAL SECURITY ANOMALY banner on Slot #3.",
+    why: "REJECTED_AUTHENTICATED_FORMAT signals a 2^-128 forgery (event F), post-import pad corruption, or peer compromise.",
+    action: () => {
+      const e1 = lastSnap.bob.status.epochs.find(e => e.status === 'ACTIVE').epoch_id_hex;
+      session.injectBadFrameFixture('bob', e1, 3);
+      session.receiveAll('bob');
+      return "Done! Bob raised the red CRITICAL SECURITY ANOMALY banner and inserted zero inbox rows.";
+    }
+  },
+  {
+    title: "7. RESEARCH Fail-Closed, Multi-Epoch Refuel & Trace Stream",
+    target: "#trace-card",
+    fallback: "#trace-card",
+    hasAction: true,
+    btnLabel: "▶ Run Custody Finale",
+    body: "Watch three final guarantees: (1) Requesting RESEARCH fails closed (locked pending human review), (2) Epoch 2 provisions cleanly while Alice switches sends and irreversibly RETIRES Epoch 1, and (3) the TLA+ Public Event Feed below logs every transition with zero secrets.",
+    why: "Once done, click Finish to explore the sandbox freely—or click Reset anytime to run again.",
+    openTrace: true,
+    action: () => {
+      document.getElementById('trace-details').open = true;
+      let errMsg = '';
+      try {
+        session.provisionNewEpoch(8, 'RESEARCH');
+      } catch (e) {
+        errMsg = e.message;
+      }
+      const oldE1 = lastSnap.alice.status.default_send_epoch_hex;
+      const newEp = session.provisionNewEpoch(8, 'TEST');
+      session.switchSendEpoch('alice', newEp.epoch_id_hex);
+      session.retireEpoch('alice', oldE1);
+      return "Done! RESEARCH refused (" + errMsg.slice(0, 56) + "…). Epoch 2 is active, Epoch 1 is retired, and the full TLA+ trace is open below.";
+    }
+  }
+];
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg);
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function runAction(fn, silent) {
+  try {
+    const out = fn();
+    if (!silent && out !== undefined) toast(out);
+  } catch (e) {
+    toast('REFUSED: ' + e.message);
+  }
+  refresh();
+}
+
+function openWelcome() {
+  endTour();
+  document.getElementById('scrim').classList.add('visible');
+  document.getElementById('welcome-modal').classList.remove('hidden');
+}
+
+function closeWelcome() {
+  document.getElementById('welcome-modal').classList.add('hidden');
+  if (!tourActive) document.getElementById('scrim').classList.remove('visible');
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.tour-elevated').forEach(el => el.classList.remove('tour-elevated'));
+}
+
+function positionPopover(targetEl) {
+  const pop = document.getElementById('tour-popover');
+  if (window.innerWidth <= 900) return; // CSS bottom sheet handles mobile cleanly
+  const margin = 16;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pw = pop.offsetWidth || 420;
+  const ph = pop.offsetHeight || 260;
+
+  if (!targetEl) {
+    pop.style.left = Math.max(margin, (vw - pw) / 2) + 'px';
+    pop.style.top = Math.max(margin, vh - ph - 24) + 'px';
+    return;
+  }
+  const r = targetEl.getBoundingClientRect();
+  let left = r.right + margin;
+  let top = r.top;
+  if (left + pw + margin > vw) left = r.left - pw - margin;
+  if (left < margin) {
+    left = Math.min(Math.max(margin, r.left + (r.width - pw) / 2), vw - pw - margin);
+    top = r.bottom + margin;
+    if (top + ph + margin > vh) top = Math.max(margin, r.top - ph - margin);
+  }
+  top = Math.min(Math.max(margin, top), vh - ph - margin);
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+
+function highlightCurrentStep() {
+  clearHighlights();
+  if (!tourActive) return;
+  const step = TOUR_STEPS[tourStep];
+  if (step.openTrace) document.getElementById('trace-details').open = true;
+  const el = document.querySelector(step.target) || document.querySelector(step.fallback);
+  if (el) {
+    el.classList.add('tour-elevated');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => positionPopover(el), 180);
+  } else {
+    positionPopover(null);
+  }
+}
+
+function renderTourPopover() {
+  const pop = document.getElementById('tour-popover');
+  if (!tourActive) {
+    pop.classList.add('hidden');
+    clearHighlights();
+    if (document.getElementById('welcome-modal').classList.contains('hidden')) {
+      document.getElementById('scrim').classList.remove('visible');
+    }
+    return;
+  }
+  document.getElementById('scrim').classList.add('visible');
+  pop.classList.remove('hidden');
+
+  const s = TOUR_STEPS[tourStep];
+  const isDone = completedSteps.has(tourStep);
+  const isLast = tourStep === TOUR_STEPS.length - 1;
+  document.getElementById('tour-badge').textContent = `Step ${tourStep + 1} of ${TOUR_STEPS.length}`;
+  document.getElementById('tour-title').textContent = s.title;
+  document.getElementById('tour-body').textContent = s.body;
+  document.getElementById('tour-why').textContent = s.why;
+
+  const resEl = document.getElementById('tour-result');
+  if (stepResultNotes[tourStep]) {
+    resEl.textContent = stepResultNotes[tourStep];
+    resEl.classList.remove('hidden');
+  } else {
+    resEl.classList.add('hidden');
+  }
+
+  document.getElementById('tour-prev-btn').disabled = (tourStep === 0);
+  const primBtn = document.getElementById('tour-primary-btn');
+  if (s.hasAction && !isDone) {
+    primBtn.textContent = s.btnLabel;
+    primBtn.className = 'green';
+  } else if (isLast) {
+    primBtn.textContent = 'Finish & Explore Sandbox';
+    primBtn.className = 'green';
+  } else {
+    primBtn.textContent = 'Next Step →';
+    primBtn.className = '';
+  }
+
+  document.getElementById('tour-dots').innerHTML = TOUR_STEPS.map((_, i) => {
+    const cls = i === tourStep ? 'dot active' : (completedSteps.has(i) ? 'dot done' : 'dot');
+    return `<div class="${cls}" title="Step ${i+1}" onclick="startTour(${i});"></div>`;
+  }).join('');
+
+  highlightCurrentStep();
+}
+
+function startTour(stepIdx) {
+  closeWelcome();
+  tourActive = true;
+  tourStep = stepIdx;
+  renderTourPopover();
+}
+
+function startFreshTour() {
+  session.reset();
+  completedSteps.clear();
+  stepResultNotes = {};
+  refresh();
+  startTour(0);
+}
+
+function endTour() {
+  tourActive = false;
+  renderTourPopover();
+}
+
+function prevStep() {
+  if (tourStep > 0) { tourStep--; renderTourPopover(); }
+}
+
+function handlePrimaryTourClick() {
+  const s = TOUR_STEPS[tourStep];
+  if (s.hasAction && !completedSteps.has(tourStep)) {
+    const note = s.action();
+    completedSteps.add(tourStep);
+    if (note) stepResultNotes[tourStep] = note;
+    refresh();
+    renderTourPopover();
+    return;
+  }
+  completedSteps.add(tourStep);
+  if (tourStep < TOUR_STEPS.length - 1) {
+    tourStep++;
+    renderTourPopover();
+  } else {
+    endTour();
+    toast("Tour complete! Explore the sandbox freely or click Reset anytime.");
+  }
+}
+
+function resetSandbox() {
+  session.reset();
+  completedSteps.clear();
+  stepResultNotes = {};
+  tourStep = 0;
+  refresh();
+  if (tourActive) renderTourPopover();
+  toast("Sandbox reset to a fresh 16-slot TEST Epoch 1.");
+}
+
+function renderEndpoint(name, ep) {
+  const st = ep.status;
+  let html = '';
+  if (st.critical_anomaly_count > 0) {
+    html += `<div class="critical">CRITICAL SECURITY ANOMALY: REJECTED_AUTHENTICATED_FORMAT (${st.critical_anomaly_count}). Possible forgery F, pad corruption, or peer fault — inspect and retire epoch!</div>`;
+  }
+  html += `<div class="row" style="margin-bottom:10px;"><input id="${name}-txt" placeholder="Type message (max 1021 UTF-8 bytes)" style="flex:1"><button onclick="runAction(() => session.send('${name}', document.getElementById('${name}-txt').value))">Send</button><button class="sec" onclick="runAction(() => session.receiveAll('${name}'))">Receive</button></div>`;
+
+  html += `<div class="section-box" data-tour="${name}-gauge"><h3>Entropy Fuel Gauge (R=${st.max_attempts_r})</h3>`;
+  for (const e of st.epochs) {
+    const pct = Math.round((e.send_remaining / e.slots) * 100);
+    const isDef = e.epoch_id_hex === st.default_send_epoch_hex;
+    const pill = e.status === 'ACTIVE' ? 'pill-active' : 'pill-retired';
+    html += `<div class="gauge">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span><code>${e.epoch_id_hex.slice(0,10)}…</code> <span class="status-pill ${pill}">${e.status}</span> ${isDef ? '<strong>[SEND]</strong>' : ''}</span>
+        <span style="color:#94a3b8;"><strong>${e.send_remaining}/${e.slots}</strong> left</span>
+      </div>
+      <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:5px;">Sealed: ${e.tx_sealed} · Abandoned: ${e.tx_burned_abandoned} · Rx OK: ${e.rx_accepted} · Locked: ${e.rx_locked}</div>
+      ${e.status === 'ACTIVE' ? `<div class="row" style="margin-top:6px;margin-bottom:0;"><button class="sec" style="padding:4px 8px;font-size:11px;" onclick="runAction(() => session.switchSendEpoch('${name}', '${e.epoch_id_hex}'))">Use for Send</button><button class="danger" style="padding:4px 8px;font-size:11px;" onclick="runAction(() => session.retireEpoch('${name}', '${e.epoch_id_hex}'))">Retire</button></div>` : ''}
+    </div>`;
+  }
+  html += `</div>`;
+
+  html += `<div class="section-box" data-tour="${name}-inbox"><h3>Inbox (Slot Order — Gaps Shown Honestly)</h3>`;
+  let anyInbox = false;
+  for (const view of ep.inbox_views) {
+    if (!view.entries.length) continue;
+    anyInbox = true;
+    for (const item of view.entries) {
+      if (item.kind === 'MESSAGE') html += `<div class="msg"><strong>#${item.slot_index}</strong> ${esc(item.plaintext)}</div>`;
+      else if (item.kind === 'GAP') html += `<div class="gap"><strong>#${item.slot_index}</strong> — GAP (delayed/undelivered · attempts=${item.attempt_count})</div>`;
+      else html += `<div class="locked"><strong>#${item.slot_index}</strong> — ${esc(item.kind)} (attempts=${item.attempt_count})</div>`;
+    }
+  }
+  if (!anyInbox) html += `<div class="empty-note">No messages received yet.</div>`;
+  html += `</div>`;
+
+  html += `<details><summary>Outbox (${ep.outbox.length}) — Honest Local Status (No ACKs)</summary>`;
+  html += `<div class="row" style="margin-top:6px;"><button class="sec" style="padding:4px 8px;font-size:11px;" onclick="runAction(() => session.retry('${name}'))">Retry Outbox</button></div>`;
+  html += ep.outbox.length ? ep.outbox.map(o => `<div class="pkt">slot=#${o.slot_index} · <strong>${o.local_status}</strong> (${o.epoch_status})</div>`).join('') : '<div class="empty-note">Outbox empty.</div>';
+  html += `</details>`;
+  return html;
+}
+
+function renderRelay(snap) {
+  let html = '';
+  for (const [label, rec] of [['Queue → Bob', 'bob'], ['Queue → Alice', 'alice']]) {
+    const q = snap.relay['to_' + rec];
+    const targetEp = snap[rec].status.epochs.find(e => e.status === 'ACTIVE');
+    html += `<div class="section-box" data-tour="relay-${rec}"><h3>${label} (${q.length} packets)</h3>`;
+    html += `<div class="row">
+      <button onclick="runAction(() => session.relayMutate('${rec}', 'deliver_first'))">Deliver 1st</button>
+      <button class="sec" onclick="runAction(() => session.relayMutate('${rec}', 'reverse'))">Reorder</button>
+      <button class="sec" onclick="runAction(() => session.relayMutate('${rec}', 'duplicate_first'))">Duplicate</button>
+      <button class="warn" onclick="runAction(() => session.relayMutate('${rec}', 'drop_first'))">Drop 1st</button>
+    </div>`;
+    html += q.length ? q.map(p => `<div class="pkt">[${p.queue_index}] <strong>${p.length}B</strong> · slot=#${p.slot_index} · ${p.wire_preview_hex}</div>`).join('') : '<div class="empty-note">Queue empty.</div>';
+    if (targetEp) {
+      html += `<details><summary>Adversary Injection Tools (${rec})</summary><div class="row" style="margin-top:6px;">
+        <button class="warn" style="padding:5px 8px;font-size:11px;" onclick="runAction(() => session.injectBadTag('${rec}', '${targetEp.epoch_id_hex}', 2, 8))">Flood 8 Bad Tags (#2)</button>
+        <button class="danger" style="padding:5px 8px;font-size:11px;" onclick="runAction(() => session.injectBadFrameFixture('${rec}', '${targetEp.epoch_id_hex}', 3))">Valid MAC + Bad Frame (#3)</button>
+      </div></details>`;
+    }
+    html += `</div>`;
+  }
+  html += `<details style="margin-top:12px;"><summary>Offline Provisioning (TEST vs Locked RESEARCH)</summary><div class="row" style="margin-top:8px;">
+    <button onclick="runAction(() => session.provisionNewEpoch(8, 'TEST'))">+ New TEST Epoch (8 slots)</button>
+    <button class="danger" onclick="runAction(() => session.provisionNewEpoch(8, 'RESEARCH'))">Try RESEARCH (Must Refuse)</button>
+  </div></details>`;
+  return html;
+}
+
+function renderTrace(events) {
+  const el = document.getElementById('trace-list');
+  if (!events || !events.length) {
+    el.innerHTML = '<div class="trace-row">No state transitions yet.</div>';
+    return;
+  }
+  el.innerHTML = events.map(ev => {
+    const slotStr = ev.slot_index !== null && ev.slot_index !== undefined ? ` slot=#${ev.slot_index} dir=${ev.direction}` : '';
+    const epStr = ev.epoch_id_hex ? ` epoch=${ev.epoch_id_hex.slice(0,8)}` : '';
+    const det = ev.detail ? ` — ${esc(ev.detail)}` : '';
+    return `<div class="trace-row"><span class="trace-role">[Role ${esc(ev.role)}]</span> <span class="trace-kind">${esc(ev.kind)}</span>${epStr}${slotStr}${det}</div>`;
+  }).join('');
+}
+
+function refresh() {
+  const snap = session.snapshot();
+  lastSnap = snap;
+  document.getElementById('banner').textContent = snap.profile_banner.warning;
+  document.getElementById('alice-body').innerHTML = renderEndpoint('alice', snap.alice);
+  document.getElementById('bob-body').innerHTML = renderEndpoint('bob', snap.bob);
+  document.getElementById('relay-body').innerHTML = renderRelay(snap);
+  renderTrace(snap.trace_events);
+  if (tourActive) highlightCurrentStep();
+}
+
+window.addEventListener('resize', () => { if (tourActive) highlightCurrentStep(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeWelcome(); endTour(); }
+  else if (tourActive && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); handlePrimaryTourClick(); }
+  else if (tourActive && e.key === 'ArrowLeft') { e.preventDefault(); prevStep(); }
+});
+
+refresh();
+openWelcome();
+</script>
+</body>
+</html>

@@ -23,7 +23,7 @@
 | **Phase 1: TLA+ Formal Model (40/40 TLC checks)** | [formal/Protocol.tla](formal/Protocol.tla), [formal/PHASE1_REPORT.md](formal/PHASE1_REPORT.md) |
 | **Phase 2–3: Core Python Implementation** | `src/entropy_ledger/` (`framing.py`, `otp.py`, `authentication.py`, `provisioning.py`, `vault.py`, `ledger.py`, `protocol.py`, `relay.py`, `cli.py`) |
 | **Phase 4: Fault Harness & Sweeps (180 runs, 0 violations)** | `simulator/`, `experiments/`, [evidence/PHASE4_REPORT.md](evidence/PHASE4_REPORT.md) |
-| **Phase 5: Honest Demo UI & Physical Entropy Study** | [docs/index.html](docs/index.html) (static GitHub Pages demo), [src/entropy_ledger/web_demo.py](src/entropy_ledger/web_demo.py) (local SQLite demo), [docs/PHASE5_PROVISIONING_AND_FEASIBILITY.md](docs/PHASE5_PROVISIONING_AND_FEASIBILITY.md) |
+| **Phase 5: Honest Demo UI & Physical Entropy Study** | [docs/index.html](docs/index.html) (GitHub Pages landing page), [docs/demo.html](docs/demo.html) (static browser sandbox), [src/entropy_ledger/web_demo.py](src/entropy_ledger/web_demo.py) (local SQLite demo), [docs/PHASE5_PROVISIONING_AND_FEASIBILITY.md](docs/PHASE5_PROVISIONING_AND_FEASIBILITY.md) |
 
 ## Quick Start
 
