@@ -6,8 +6,14 @@ build-backend = "setuptools.build_meta"
 name = "entropy-ledger"
 version = "0.3.0.dev0"
 description = "Pairwise asynchronous messaging with information-theoretic confidentiality, bounded universal-hash authentication, and crash-safe local state (research POC)"
+readme = "README.md"
+license = {file = "LICENSE"}
 requires-python = ">=3.12"
 dependencies = []
+
+[project.urls]
+Homepage = "https://spskelly.github.io/entropy-ledger/"
+Repository = "https://github.com/spskelly/entropy-ledger"
 
 [project.optional-dependencies]
 dev = [
